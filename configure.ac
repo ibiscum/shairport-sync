@@ -47,6 +47,17 @@ PKG_PROG_PKG_CONFIG([0.9.0])
 PKG_CHECK_MODULES([CMOCKA], [cmocka],,
   [AC_MSG_ERROR([cmocka is required to build the test suite -- libcmocka-dev suggested!])])
 
+AC_ARG_WITH([cmocka-tests],
+  [AS_HELP_STRING([--with-cmocka-tests],[build cmocka unit tests])],
+  [],
+  [with_cmocka_tests=no])
+
+if test "x$with_cmocka_tests" = "xyes" ; then
+  PKG_CHECK_MODULES([CMOCKA], [cmocka],,
+    [AC_MSG_ERROR([cmocka tests requested but cmocka was not found -- libcmocka-dev suggested!])])
+fi
+AM_CONDITIONAL([USE_CMOCKA_TESTS], [test "x$with_cmocka_tests" = "xyes"])
+
 # Checks for libraries.
 if test "x${with_os}" = xlinux -o "x${with_os}" = xfreebsd ; then
  AC_CHECK_LIB([rt],[clock_gettime], , AC_MSG_ERROR(librt needed))
