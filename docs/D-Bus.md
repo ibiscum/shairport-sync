@@ -1,6 +1,6 @@
 ## Shairport Sync D-Bus Interface
 
-Implementation flow details for the D-Bus service code are documented in [DBus-Service-Flow.md](DBus-Service-Flow.md).
+Implementation flow details for the D-Bus service code are documented in [D-Bus-Service-Flow.md](D-Bus-Service-Flow.md).
 
 Shairport Sync can have a D-Bus interface, which can be used to control aspects of its operation and get status information from it.
 

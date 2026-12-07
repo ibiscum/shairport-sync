@@ -26,7 +26,6 @@ The backend exports an audio_output function table:
 - prepare: [prepare](../audio_alsa.c#L1645)
 - get_configuration: [get_configuration](../audio_alsa.c#L2420)
 - configure: [configure](../audio_alsa.c#L1593)
-- start: [start](../audio_alsa.c#L1686)
 - play: [play](../audio_alsa.c#L2132)
 - flush: [flush](../audio_alsa.c#L2170)
 - stop: [stop](../audio_alsa.c#L2184)
@@ -50,7 +49,7 @@ This state machine uses only the transitions below; any other direct transition 
 States used here:
 
 - `abm_disconnected`: ALSA device is not open for playout.
-- `abm_connected`: ALSA device is open/prepared but not actively writing frames.
+- `abm_connected`: ALSA device is open/prepared. It may be idle or may receive silence writes from the keep-DAC-busy monitor.
 - `abm_playing`: active frame writes are in progress.
 
 ```mermaid
@@ -60,19 +59,25 @@ stateDiagram-v2
 	abm_disconnected --> abm_connected: play request / keep-DAC-busy open path
 	abm_connected --> abm_playing: first active frame writes
 
-	abm_playing --> abm_connected: flush while keeping device open
+	abm_playing --> abm_connected: flush with keep-DAC-busy off
+	abm_playing --> abm_playing: flush with keep-DAC-busy on
 
-	abm_connected --> abm_disconnected: stop closes device
-	abm_playing --> abm_disconnected: stop closes device
+	abm_connected --> abm_disconnected: stop with keep-DAC-busy off
+	abm_playing --> abm_disconnected: stop with keep-DAC-busy off
+	abm_connected --> abm_disconnected: keep-DAC-busy turns off
+	abm_playing --> abm_disconnected: keep-DAC-busy turns off
 ```
 
 | From | Event / Guard | To | Side Effect |
 |---|---|---|---|
 | `abm_disconnected` | play request or keep-DAC-busy path opens device | `abm_connected` | ALSA device open/configure/prepare |
 | `abm_connected` | first active frame writes begin | `abm_playing` | playout starts |
-| `abm_playing` | flush path while keeping device open | `abm_connected` | buffers/timing drained or reset |
-| `abm_connected` | stop path closes device | `abm_disconnected` | ALSA handle close |
-| `abm_playing` | stop path closes device | `abm_disconnected` | playout stop and ALSA handle close |
+| `abm_playing` | flush while `keep_dac_busy == 0` | `abm_connected` | buffers/timing drained or reset |
+| `abm_playing` | flush while `keep_dac_busy != 0` | `abm_playing` | no flush state change |
+| `abm_connected` | stop with `keep_dac_busy == 0` | `abm_disconnected` | ALSA handle close |
+| `abm_playing` | stop with `keep_dac_busy == 0` | `abm_disconnected` | playout stop and ALSA handle close |
+| `abm_connected` or `abm_playing` | stop or flush while `keep_dac_busy != 0` | unchanged | keep device open |
+| `abm_connected` or `abm_playing` | keep-DAC-busy turns off | `abm_disconnected` | monitor closes ALSA handle |
 
 Invalid direct transitions (must not happen):
 

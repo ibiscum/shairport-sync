@@ -15,7 +15,7 @@ This note describes the purpose and execution flow of [common.c](../common.c), w
 7. cleanup helpers for cancellation-safe resource handling
 8. thread creation/naming/priority helpers
 9. version string composition
-10. optional convolution IR parsing and validation
+10. optional convolution IR parsing and validation (provided by `utilities/ir_file_support.c`)
 
 This file is not a single linear runtime path; it is a library of utilities invoked by many subsystems.
 
@@ -31,7 +31,7 @@ flowchart TD
   B --> G[Thread and cleanup helpers]
   B --> H[Format and conversion helpers]
   B --> I[Version/build descriptor]
-  B --> J[Convolution file helpers]
+  B --> J[Convolution file helpers in utilities/ir_file_support.c]
 ```
 
 ## Functional Flow by Utility Group
@@ -47,10 +47,11 @@ flowchart TD
 - `resetFreeUDPPort()`, `nextFreeUDPPort()`, `bind_socket_and_port(...)`, `bind_UDP_port(...)`
 - Flow:
   1. initialize/reset UDP candidate state
-  2. pick a candidate port inside configured range
-  3. attempt bind, retry on `EADDRINUSE`
-  4. resolve actual bound port with `getsockname`
-  5. return bound socket and selected port or fail with detailed diagnostics
+  2. pick a candidate port inside the configured range with `nextFreeUDPPort()`
+  3. `bind_UDP_port()` retries `EADDRINUSE` within the configured range
+  4. `bind_socket_and_port()` binds one explicitly supplied port and returns its actual bound port
+  5. resolve an actual bound port with `getsockname`
+  6. return the bound socket and selected port or fail with diagnostics
 
 ### 3. Filesystem and Error Text Utilities
 - `getErrorText(...)`, `do_mkdir(...)`, `mkpath(...)`
@@ -116,13 +117,15 @@ flowchart TD
 ### 10. Thread Creation and Naming Helpers
 - `do_pthread_setname(...)`, `named_pthread_create(...)`, `named_pthread_create_with_priority(...)`
 - Flow:
-  1. construct bounded thread name
-  2. create thread (optionally with RT scheduling attributes)
-  3. gracefully fall back to normal scheduling if RT setup fails
-  4. apply thread name where supported
+  1. construct a bounded thread name
+  2. `named_pthread_create()` creates a normally scheduled named thread
+  3. `named_pthread_create_with_priority()` optionally creates with FIFO scheduling attributes
+  4. on macOS or after RT setup failure, fall back to normal thread scheduling
+  5. apply the thread name where supported
 
 ### 11. Convolution IR File Helpers (Optional Build)
 - `parse_ir_filenames(...)`, `sanity_check_ir_files(...)`, `free_ir_filenames(...)`
+- These helpers are implemented in [utilities/ir_file_support.c](../utilities/ir_file_support.c), not in `common.c`.
 - Flow:
   1. parse quoted/unquoted comma-separated filenames
   2. validate each file with libsndfile and record metadata
@@ -160,22 +163,23 @@ sequenceDiagram
 
 | Function (../common.c) | Primary caller modules (examples) | Typical purpose at call site |
 |---|---|---|
-| [config_lookup_non_empty_string](../common.c#L1023) | [shairport.c](../shairport.c#L645), [audio_alsa.c](../audio_alsa.c#L1231), [audio_pa.c](../audio_pa.c#L503), [audio_jack.c](../audio_jack.c#L199), [audio_sndio.c](../audio_sndio.c#L401) | Read optional non-empty string config values safely |
-| [config_set_lookup_bool](../common.c#L1045) | [shairport.c](../shairport.c#L654), [shairport.c](../shairport.c#L1413) | Normalize yes/no style config settings into booleans |
-| [string_to_service_type](../common.c#L1251) | [shairport.c](../shairport.c#L646), [shairport.c](../shairport.c#L1534) | Convert service type text into internal enum |
+| [config_lookup_non_empty_string](../common.c#L1080) | [shairport.c](../shairport.c), [audio_alsa.c](../audio_alsa.c), [audio_pa.c](../audio_pa.c), [audio_sndio.c](../audio_sndio.c) | Read optional non-empty string config values safely |
+| [config_set_lookup_bool](../common.c#L1102) | [shairport.c](../shairport.c) | Normalize yes/no style config settings into booleans |
+| [string_to_service_type](../common.c#L1308) | [shairport.c](../shairport.c) | Convert service type text into internal enum |
 | [bind_UDP_port](../common.c#L427) | [rtp.c](../rtp.c#L1096), [rtp.c](../rtp.c#L1098), [rtp.c](../rtp.c#L1100) | Allocate and bind RTP/RTCP/timing UDP sockets |
 | [bind_socket_and_port](../common.c#L365) | [common.h](../common.h#L587) | Shared helper for explicit bind with resolved bound port |
-| [get_absolute_time_in_ns](../common.c#L1664) | [rtp.c](../rtp.c#L216), [shairport.c](../shairport.c#L239), [audio_alsa.c](../audio_alsa.c#L247), [audio_jack.c](../audio_jack.c#L363), [dacp.c](../dacp.c#L212) | High-resolution monotonic timing for sync, pacing, and diagnostics |
-| [get_monotonic_time_in_ns](../common.c#L1607) | [common.h](../common.h#L522) | NTP-disciplined monotonic timestamp access |
-| [named_pthread_create](../common.c#L2315) | [shairport.c](../shairport.c#L3389), [rtp.c](../rtp.c#L711), [ap2_buffered_audio_processor.c](../ap2_buffered_audio_processor.c#L159), [dacp.c](../dacp.c#L991), [tinysvcmdns.c](../tinysvcmdns.c#L1753) | Create worker threads with standardized naming |
-| [named_pthread_create_with_priority](../common.c#L2334) | [audio_alsa.c](../audio_alsa.c#L1507) | Create RT-priority helper thread with fallback |
-| [command_start](../common.c#L1331) | [player.c](../player.c), [common.h](../common.h#L548) | Execute start hook and optionally consume output |
-| [command_stop](../common.c#L1441) | [player.c](../player.c), [common.h](../common.h#L549) | Execute stop hook on session end |
-| [vol2attn](../common.c#L1546) | [audio_alsa.c](../audio_alsa.c), [audio_pa.c](../audio_pa.c), [common.h](../common.h#L514) | Map AirPlay volume to backend attenuation range |
-| [get_version_string](../common.c#L1874) | [shairport.c](../shairport.c#L172), [shairport.c](../shairport.c#L2169), [shairport.c](../shairport.c#L2747) | Build runtime feature/version descriptor string |
-| [get_device_id](../common.c#L2221) | [shairport.c](../shairport.c#L2439) | Discover MAC-derived device identity |
-| [parse_ir_filenames](../common.c#L2407) | [shairport.c](../shairport.c#L1291), [shairport.c](../shairport.c#L1295) | Parse convolution IR filename list |
-| [free_ir_filenames](../common.c#L2605) | [shairport.c](../shairport.c#L2014) | Release parsed convolution filename structures |
+| [get_absolute_time_in_ns](../common.c#L1723) | [rtp.c](../rtp.c), [shairport.c](../shairport.c), [audio_alsa.c](../audio_alsa.c), [dacp.c](../dacp.c) | High-resolution monotonic timing for sync, pacing, and diagnostics |
+| [get_monotonic_time_in_ns](../common.c#L1666) | [common.h](../common.h) | NTP-disciplined monotonic timestamp access |
+| [named_pthread_create](../common.c#L2400) | [shairport.c](../shairport.c), [rtp.c](../rtp.c), [ap2_buffered_audio_processor.c](../ap2_buffered_audio_processor.c), [dacp.c](../dacp.c) | Create worker threads with standardized naming |
+| [named_pthread_create_with_priority](../common.c#L2419) | [audio_alsa.c](../audio_alsa.c) | Create RT-priority helper thread with fallback |
+| [command_start](../common.c#L1390) | [player.c](../player.c), [common.h](../common.h) | Execute start hook and optionally consume output |
+| [command_stop](../common.c#L1500) | [player.c](../player.c), [common.h](../common.h) | Execute stop hook on session end |
+| [vol2attn](../common.c#L1605) | [audio_alsa.c](../audio_alsa.c), [audio_pa.c](../audio_pa.c), [common.h](../common.h) | Map AirPlay volume to backend attenuation range |
+| [get_version_string](../common.c#L1949) | [shairport.c](../shairport.c), [mqtt.c](../mqtt.c), [dbus/dbus-service.c](../dbus/dbus-service.c) | Build runtime feature/version descriptor string |
+| [get_device_id](../common.c#L2304) | [shairport.c](../shairport.c) | Discover MAC-derived device identity |
+| [parse_ir_filenames](../utilities/ir_file_support.c#L41) | [shairport.c](../shairport.c#L1418), [shairport.c](../shairport.c#L1422) | Parse convolution IR filename list |
+| [sanity_check_ir_files](../utilities/ir_file_support.c#L205) | [shairport.c](../shairport.c#L3619) | Validate parsed convolution IR files |
+| [free_ir_filenames](../utilities/ir_file_support.c#L244) | [shairport.c](../shairport.c#L2380) | Release parsed convolution filename structures |
 
 ## Why This File Matters
 [common.c](../common.c) is a foundational dependency for many subsystems. Changes here propagate widely into startup behavior, command hooks, networking setup, synchronization timing, and robustness of cleanup paths.

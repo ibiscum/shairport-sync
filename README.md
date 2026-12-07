@@ -1,3 +1,6 @@
+> Please note: this is a personal, opinionated fork tailored to my own setup.  
+> The upstream project is located at: https://github.com/mikebrady/shairport-sync.git
+
 # Shairport Sync
 Shairport Sync is an [AirPlay](https://www.pocket-lint.com/speakers/news/apple/144646-apple-airplay-2-vs-airplay-what-s-the-difference) audio player for Linux, FreeBSD, macOS and OpenBSD. It plays audio streamed from Apple devices and from AirPlay sources such as [OwnTone](https://github.com/owntone/owntone-server) (formerly `forked-daapd`).
 

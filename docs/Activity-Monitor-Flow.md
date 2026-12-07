@@ -44,7 +44,7 @@ stateDiagram-v2
 
   am_inactive --> am_active: signify_activity(1)
   am_active --> am_inactive: signify_activity(0) && timeout == 0
-  am_active --> am_timing_out: signify_activity(0) && timeout > 0
+  am_active --> am_timing_out: monitor observes inactivity && timeout > 0
   am_timing_out --> am_active: signify_activity(1) before timeout
   am_timing_out --> am_inactive: timed wait expires
 ```
@@ -63,23 +63,25 @@ States used here:
 |---|---|---|---|
 | `am_inactive` | `signify_activity(1)` | `am_active` | `going_active(config.cmd_blocking)` |
 | `am_active` | `signify_activity(0)` and `active_state_timeout == 0` | `am_inactive` | `going_inactive(config.cmd_blocking)` |
-| `am_active` | `signify_activity(0)` and `active_state_timeout > 0` | `am_timing_out` | start timeout wait |
+| `am_active` | monitor observes inactivity and `active_state_timeout > 0` | `am_timing_out` | start timeout wait |
 | `am_timing_out` | `signify_activity(1)` before timeout | `am_active` | no state-change side effect |
 | `am_timing_out` | timeout expires while still inactive | `am_inactive` | `going_inactive(0)` |
 
 Invalid direct transitions (must not happen):
 
 - `am_inactive -> am_timing_out`
-- `am_timing_out -> am_timing_out` as a logical state transition (it remains waiting in the same state loop)
-- `am_active -> am_active` as a logical transition (it remains active while waiting for inactivity)
+
+Repeated same-state activity notifications are not state transitions:
+
+- Repeated inactive notifications in `am_timing_out` leave the monitor in `am_timing_out`.
+- Repeated active notifications in `am_active` leave the monitor in `am_active`.
 
 ## Core Flow
 
 ### 1) Startup
 
-- `activity_monitor_start()` creates the monitor thread.
-- The thread initializes mutex/condition variable.
-- Initial state is set to inactive (`am_inactive` + `ps_inactive`).
+- `activity_monitor_start()` initializes the mutex and condition variable, then creates the monitor thread.
+- The monitor thread sets the initial state to inactive (`am_inactive` + `ps_inactive`).
 
 ### 2) Signaling Activity Changes
 
@@ -89,21 +91,22 @@ Invalid direct transitions (must not happen):
 - Performs immediate transition work in two important cases:
   - Inactive -> Active: executes `going_active(...)` immediately.
   - Active -> Inactive when timeout is zero: executes `going_inactive(...)` immediately.
+- With a positive timeout, the public state can remain `am_active` until the monitor thread observes the inactive player state and changes it to `am_timing_out`.
 - Signals condition variable so thread state machine can continue processing.
 
 Immediate execution is intentional so optional attached scripts can run in blocking mode when configured.
 
 ### 3) Background State Machine Thread
 
-`activity_monitor_thread_code(...)` loops forever with mutex held:
+`activity_monitor_thread_code(...)` loops forever while synchronizing state with the mutex:
 
 - `am_inactive`:
-  - Waits until player becomes active.
+  - Waits until the player becomes active; condition waits release and reacquire the mutex.
 - `am_active`:
-  - Waits until player becomes inactive.
-  - If still not already inactive, switches to `am_timing_out` and computes wake-up timeout.
+  - Waits until the player becomes inactive; condition waits release and reacquire the mutex.
+  - When inactivity is observed and the timeout is positive, switches to `am_timing_out` and computes the wake-up timeout.
 - `am_timing_out`:
-  - Waits with timeout.
+  - Waits with a timed condition wait; it releases and reacquires the mutex while waiting.
   - If activity resumes before timeout: return to `am_active`.
   - If timeout expires: transition to `am_inactive` and execute `going_inactive(0)`.
 
@@ -160,7 +163,7 @@ On playback pause/stop:
 
 1. `activity_monitor_signify_activity(0)`
 2. if timeout is 0 -> immediate `going_inactive(config.cmd_blocking)`
-3. if timeout > 0 -> enter `am_timing_out`, then either:
+3. if timeout > 0 -> the monitor thread observes the inactive player state and enters `am_timing_out`, then either:
    - become active again if playback resumes, or
    - timeout to `am_inactive` and run `going_inactive(0)`
 
