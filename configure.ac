@@ -44,17 +44,8 @@ AC_CHECK_PROGS([XMLTOMAN], [xmltoman])
 AM_CONDITIONAL([USE_XMLTOMAN], [ test -n "$XMLTOMAN" ])
 
 PKG_PROG_PKG_CONFIG([0.9.0])
-
-AC_ARG_WITH([cmocka-tests],
-  [AS_HELP_STRING([--with-cmocka-tests],[build cmocka unit tests])],
-  [],
-  [with_cmocka_tests=no])
-
-if test "x$with_cmocka_tests" = "xyes" ; then
-  PKG_CHECK_MODULES([CMOCKA], [cmocka],,
-    [AC_MSG_ERROR([cmocka tests requested but cmocka was not found -- libcmocka-dev suggested!])])
-fi
-AM_CONDITIONAL([USE_CMOCKA_TESTS], [test "x$with_cmocka_tests" = "xyes"])
+PKG_CHECK_MODULES([CMOCKA], [cmocka],,
+  [AC_MSG_ERROR([cmocka is required to build the test suite -- libcmocka-dev suggested!])])
 
 # Checks for libraries.
 if test "x${with_os}" = xlinux -o "x${with_os}" = xfreebsd ; then
@@ -391,7 +382,10 @@ AC_ARG_WITH(mpris-test-client, [AS_HELP_STRING([--with-mpris-test-client],[compi
 AM_CONDITIONAL([USE_MPRIS_CLIENT], [test "x$with_mpris_test_client" = "xyes"])
 
 if test "x$with_mpris_test_client" = "xyes" || test "x$with_dbus_test_client" = "xyes" || test "x$with_mpris_interface" = "xyes" || test "x$with_dbus_interface" = "xyes" ; then
-  PKG_CHECK_MODULES([glib], [gio-unix-2.0 >= 2.30.0],[CFLAGS="${glib_CFLAGS} ${CFLAGS}" LIBS="${glib_LIBS} ${LIBS}"],[AC_MSG_ERROR(the glib 2.0 library is required -- libglib2.0-dev suggested!)])
+  PKG_CHECK_MODULES([glib_core], [glib-2.0 >= 2.30.0],,
+    [AC_MSG_ERROR([the glib-2.0 package is required -- libglib2.0-dev suggested!])])
+  PKG_CHECK_MODULES([glib], [gio-unix-2.0 >= 2.30.0],,
+    [AC_MSG_ERROR([the gio-unix-2.0 package is required -- libglib2.0-dev suggested!])])
 fi
 
 AM_CONDITIONAL([ADD_DBUS_SUPPORT], [test "x$with_mpris_interface" = "xyes" || test "x$with_dbus_interface" = "xyes"])
