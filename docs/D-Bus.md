@@ -31,6 +31,8 @@ A simple test client, written in C, can be built when you are building Shairport
 
 After attempting to send some commands, it will listen for property changes on the D-Bus interface and report them on the console.
 
+Implementation flow details for the test client are documented in [D-Bus-Test-Client-Flow.md](D-Bus-Test-Client-Flow.md).
+
 ### Command Line Examples
 
 The examples below are based on Shairport Sync running as a `system` service and use the standard command-line tool `dbus-send`:

@@ -31,6 +31,7 @@ pipe output format/rate/channel capabilities and defaults.
 
 - [D-Bus.md](D-Bus.md)
 - [D-Bus-Service-Flow.md](D-Bus-Service-Flow.md)
+- [D-Bus-Test-Client-Flow.md](D-Bus-Test-Client-Flow.md)
 
 ## Configuration Notes
 
