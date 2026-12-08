@@ -440,4 +440,4 @@ At this point, you should have a basic functioning Shairport Sync installation. 
 #### Configuration Sample File
 When you run `# make install`, a configuration file is installed if one doesn't already exist. Additionally, a sample configuration file called `shairport-sync.conf.sample` is _always_ installed. This contains all the setting groups and all the settings available, commented out so that default values are used. The file contains explanations of the settings, useful hints and suggestions. The configuration file and the sample configuration file are installed in the `sysconfdir` you specified at the `./configure...` step above.
 
-Please take a look at [Advanced Topics](docs/Advanced Topics/README.md) for some ideas about what else you can do to enhance the operation of Shairport Sync. For example, you can adjust synchronization to compensate for delays in your system.
+Please take a look at [Advanced Topics](docs/Advanced-Topics/README.md) for some ideas about what else you can do to enhance the operation of Shairport Sync. For example, you can adjust synchronization to compensate for delays in your system.

@@ -18,7 +18,7 @@ Shairport Sync does not support AirPlay video or photo streaming.
 * If you are updating from a previous version of Shairport Sync, please visit the [release notes](RELEASENOTES.md) for possible breaking changes.
 * A building guide is available [here](BUILD.md).
 * A Docker image is available on the [Docker Hub](https://hub.docker.com/r/mikebrady/shairport-sync). Also see [docker/README.md](docker/README.md).
-* Next Steps and Advanced Topics are [here](docs/Advanced Topics/README.md).
+* Next Steps and Advanced Topics are [here](docs/Advanced-Topics/README.md).
 * Architecture and implementation flow documents index is [here](docs/README.md).
 * Runtime settings are documented [here](scripts/shairport-sync.conf).
 * Build configuration options are detailed in [CONFIGURATIONFLAGS.md](CONFIGURATIONFLAGS.md).
@@ -39,7 +39,7 @@ Shairport Sync does not support AirPlay video or photo streaming.
 Some features require configuration at build time – see [CONFIGURATIONFLAGS.md](CONFIGURATIONFLAGS.md).
 
 # Status
-Shairport Sync was designed to [run best](docs/Advanced Topics/GetTheBest.md) on stable, dedicated, stand-alone low-power "headless" systems with ALSA as the audio system and with a decent CD-quality Digital to Analog Converter (DAC).
+Shairport Sync was designed to [run best](docs/Advanced-Topics/GetTheBest.md) on stable, dedicated, stand-alone low-power "headless" systems with ALSA as the audio system and with a decent CD-quality Digital to Analog Converter (DAC).
 
 Shairport Sync runs on recent (2018 onwards) Linux systems, FreeBSD from 12.1 onwards, macOS and OpenBSD. It requires a system with the power of a Raspberry Pi B or better.
 

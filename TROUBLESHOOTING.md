@@ -16,7 +16,7 @@ If you are using the default ALSA backend, don't forget to check two simple thin
 You can use `alsamixer` for both of these checks. A muted output has the letter(s) `M` as its value. Select it and type `M` again to unmute. 
 
 ### Sync is slightly off!
-Please see [Adjusting Sync](docs/Advanced Topics/AdjustingSync.md).
+Please see [Adjusting Sync](docs/Advanced-Topics/AdjustingSync.md).
 
 ### WiFi adapter running in power-saving / low-power mode
 
