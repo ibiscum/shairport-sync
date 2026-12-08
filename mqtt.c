@@ -433,31 +433,31 @@ void mqtt_process_metadata(uint32_t type, uint32_t code, const char *data, uint3
     mqtt_publish(topic, data, length);
   }
   if (config.mqtt_publish_parsed) {
-    if (type == 'core') {
+    if (type == METADATA_FOURCC('c', 'o', 'r', 'e')) {
       int32_t r;
       char trackidstring[32];
 
       switch (code) {
-      case 'asar':
+      case METADATA_FOURCC('a', 's', 'a', 'r'):
         mqtt_publish("artist", data, length);
         break;
-      case 'asal':
+      case METADATA_FOURCC('a', 's', 'a', 'l'):
         mqtt_publish("album", data, length);
         break;
-      case 'asdk':
+      case METADATA_FOURCC('a', 's', 'd', 'k'):
         mqtt_publish("songdatakind", data,
                      length); // 0 seem to be a timed item, 1 an untimed stream
         break;
-      case 'asfm':
+      case METADATA_FOURCC('a', 's', 'f', 'm'):
         mqtt_publish("format", data, length);
         break;
-      case 'asgn':
+      case METADATA_FOURCC('a', 's', 'g', 'n'):
         mqtt_publish("genre", data, length);
         break;
-      case 'minm':
+      case METADATA_FOURCC('m', 'i', 'n', 'm'):
         mqtt_publish("title", data, length);
         break;
-      case 'mper':
+      case METADATA_FOURCC('m', 'p', 'e', 'r'):
         // publish the raw persistent-id bytes as hex, in the order received --
         // no byte-order or integer conversion, so this can't reverse the value.
         r = 0;
@@ -466,79 +466,79 @@ void mqtt_process_metadata(uint32_t type, uint32_t code, const char *data, uint3
                         (unsigned char)data[i]);
         mqtt_publish("track_id", trackidstring, r);
       }
-    } else if (type == 'ssnc') {
+    } else if (type == METADATA_FOURCC('s', 's', 'n', 'c')) {
       switch (code) {
-      case 'abeg':
+      case METADATA_FOURCC('a', 'b', 'e', 'g'):
         mqtt_publish("active", "1", 1);
         mqtt_publish("active_start", data, length);
         break;
-      case 'acre':
+      case METADATA_FOURCC('a', 'c', 'r', 'e'):
         mqtt_publish("active_remote_id", data, length);
         break;
-      case 'aend':
+      case METADATA_FOURCC('a', 'e', 'n', 'd'):
         mqtt_publish("active", "0", 1);
         mqtt_publish("active_end", data, length);
         break;
-      case 'clip':
+      case METADATA_FOURCC('c', 'l', 'i', 'p'):
         mqtt_publish("client_ip", data, length);
         break;
-      case 'cdid':
+      case METADATA_FOURCC('c', 'd', 'i', 'd'):
         mqtt_publish("client_device_id", data, length);
         break;
-      case 'cmac':
+      case METADATA_FOURCC('c', 'm', 'a', 'c'):
         mqtt_publish("client_mac_address", data, length);
         break;
-      case 'cmod':
+      case METADATA_FOURCC('c', 'm', 'o', 'd'):
         mqtt_publish("client_model", data, length);
         break;
-      case 'daid':
+      case METADATA_FOURCC('d', 'a', 'i', 'd'):
         mqtt_publish("dacp_id", data, length);
         break;
-      case 'phbt':
+      case METADATA_FOURCC('p', 'h', 'b', 't'):
         mqtt_publish("frame_position_and_time", data, length);
         break;
-      case 'phb0':
+      case METADATA_FOURCC('p', 'h', 'b', '0'):
         mqtt_publish("first_frame_position_and_time", data, length);
         break;
-      case 'ofmt':
+      case METADATA_FOURCC('o', 'f', 'm', 't'):
         mqtt_publish("output_format", data, length);
         break;
-      case 'ofps':
+      case METADATA_FOURCC('o', 'f', 'p', 's'):
         mqtt_publish("output_frame_rate", data, length);
         break;
-      case 'pbeg':
+      case METADATA_FOURCC('p', 'b', 'e', 'g'):
         mqtt_publish("playing", "1", 1);
         mqtt_publish("play_start", data, length);
         break;
-      case 'pend':
+      case METADATA_FOURCC('p', 'e', 'n', 'd'):
         mqtt_publish("playing", "0", 1);
         mqtt_publish("play_end", data, length);
         break;
-      case 'pfls':
+      case METADATA_FOURCC('p', 'f', 'l', 's'):
         mqtt_publish("play_flush", data, length);
         break;
-      case 'PICT':
+      case METADATA_FOURCC('P', 'I', 'C', 'T'):
         if (config.mqtt_publish_cover) {
           mqtt_publish("cover", data, length);
         }
         break;
-      case 'prsm':
+      case METADATA_FOURCC('p', 'r', 's', 'm'):
         mqtt_publish("playing", "1", 1);
         mqtt_publish("play_resume", data, length);
         break;
-      case 'pvol':
+      case METADATA_FOURCC('p', 'v', 'o', 'l'):
         mqtt_publish("volume", data, length);
         break;
-      case 'snam':
+      case METADATA_FOURCC('s', 'n', 'a', 'm'):
         mqtt_publish("client_name", data, length);
         break;
-      case 'styp':
+      case METADATA_FOURCC('s', 't', 'y', 'p'):
         mqtt_publish("stream_type", data, length);
         break;
-      case 'svip':
+      case METADATA_FOURCC('s', 'v', 'i', 'p'):
         mqtt_publish("server_ip", data, length);
         break;
-      case 'svna':
+      case METADATA_FOURCC('s', 'v', 'n', 'a'):
         mqtt_publish("service_name", data, length);
         break;
       }

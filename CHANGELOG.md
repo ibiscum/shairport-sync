@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Fixed
+- `tests/test_tinysvcmdns_harness.h`
+  - Reused the shared debug definitions to avoid macro redefinition warnings in test builds.
 - `mdns/tinysvcmdns/tinysvcmdns.c`
   - Fixed `rr_set_nsec` assertion to compare (`==`) instead of assigning (`=`).
   - Fixed `dup_label` length guard to allow valid maximum DNS-label payload size (63 bytes plus length octet).
@@ -23,6 +25,8 @@
   - Wired local-to-remote timing jitter tracking into periodic debug stats and added accumulator overflow protection in the AP1 timing receiver.
 - `activity_monitor.c`
   - Replaced multi-character metadata codes with `METADATA_FOURCC(...)` for portable FourCC construction and cleaner warning-free builds.
+- `mqtt.c`
+  - Replaced multi-character metadata codes with `METADATA_FOURCC(...)` in metadata dispatch to avoid `-Wmultichar` warnings and keep FourCC matching portable.
 - `tests/test_audiofft_regression.cpp`
   - Added the missing AudioFFT regression harness source used by `make check`, covering `ComplexSize`, init reuse, and FFT/IFFT round-trip checks.
 
