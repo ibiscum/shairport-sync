@@ -4,7 +4,7 @@ If you set the `statistics` setting in the `diagnostics` section of the configur
 
 From an audio enthusiast's point of view, the most important figure is possibly the `All Sync PPM` figure. This is the total amount of interpolation needed by Shairport Sync to keep the audio stream in sync in the last interval, i.e. the number of frames added plus the number of frames removed from the audio stream, relative to the total number of frames output, expressed in parts per million (PPM). For reference, adding or removing one frame per second into a 44,100 frames per second stream is ± 22.68 PPM. The lower this number number is, the higher the fidelity of the audio signal passed to the output device. On a well sorted system, this figure can be 0.0 for considerable periods, but it can't really be zero forever unless the output device is adapting to the true data rate (some very high-end streamers seem to do so). You may also find that the number might be higher at the start while the system settles down.
 
-The second most important figure is possibly the `Sync Error ms`. This is the average synchronization error in milliseconds in the last interval. Ideally it should be 0.0. By default, Shairport Sync has a tolerance of a sync error of ± 2.0 milliseconds without triggering interpolation. 
+The second most important figure is possibly the `Av Sync Error (ms)` figure. This is the average synchronization error in milliseconds in the last interval. Ideally it should be 0.0. By default, Shairport Sync has a tolerance of a sync error of ± 2.0 milliseconds without triggering interpolation. 
 
 Two other interesting measurements of the output rate may be available – `Output FPS (r)` and `Output FPS (c)`, where `(r)` means "raw" and the `(c)` means "corrected".
 
@@ -13,7 +13,7 @@ The "raw" figure is the rate at which the output device (typically a DAC) accept
 The "corrected" figure is the rate at which the output device accepts data relative to the computer's network-time-disciplined clock (specifically the `CLOCK_MONOTONIC` clock). This clock is normally adjusted ("disciplined") to keep time with network time and should be accurate to with a few tens of milliseconds over a _long_ period. So (1) if you could run a play session for a long period – say a day – and (2) if network time synchronization is enabled and (3) if the network connection to the network time service is fast and stable, then you should get an accurate absolute measure of exact frame rate of the output device. If your internet connection is not good, the corrected figure will be very inaccurate indeed.
 
 Here is a brief description of the figures that might be provided.
-##### Sync Error ms
+##### Av Sync Error (ms)
 Average playback synchronization error in milliseconds in the last interval. By default, Shairport Sync will allow a sync error of ± 2.0 milliseconds without any interpolation. Positive means late, negative means early.
 ##### Net Sync PPM
 This is the net amount of interpolation done by Shairport Sync to keep the audio stream in sync in the last interval, i.e. the number of frames added **minus** the number of frames removed from the audio stream, relative to the total number of frames output, expressed in parts per million (PPM). For reference, adding or removing one frame per second into a 44,100 frames per second stream is 22.68 ppm.
@@ -24,13 +24,13 @@ This is an estimate, in milliseconds, of how often the audio system updates the 
 ##### Packets
 This is the number of packets of audio frames received since the start of the session. A packet normally contains 352 ± 1 audio frames.
 ##### Missing
-This is the number of packets of audio frames that were expected but not received in the last interval. It should be zero, and if not it usually indicates a significant problem with the network. classic AirPlay and AirPlay 2 Realtime Streams only.
+This is the total number of packets of audio frames that were expected but not received in the current receiver session. It should be zero, and if not it usually indicates a significant problem with the network. Classic AirPlay and AirPlay 2 Realtime Streams only.
 ##### Late
-This is the number of packets of audio frames that were received late – but still in time to be used – in the last interval. Classic AirPlay and AirPlay 2 Realtime Streams only.
+This is the total number of packets of audio frames that were received late – but still in time to be used – in the current receiver session. Classic AirPlay and AirPlay 2 Realtime Streams only.
 ##### Too Late
-This is the number of packets of audio frames that were received too late to be used in the last interval. It is possible that these packets were already received, so those frames might not actually be missing when the time comes to play them. Classic AirPlay and AirPlay 2 Realtime Streams only.
+This is the total number of packets of audio frames that were received too late to be used in the current receiver session. It is possible that these packets were already received, so those frames might not actually be missing when the time comes to play them. Classic AirPlay and AirPlay 2 Realtime Streams only.
 ##### Resend Reqs
-This is the number of times Shairport Sync requests the resending of missing frames. Requests can be for one or more frames. Classic AirPlay and AirPlay 2 Realtime Streams only.
+This is the total number of times Shairport Sync has requested the resending of missing frames in the current receiver session. Requests can be for one or more frames. Classic AirPlay and AirPlay 2 Realtime Streams only.
 ##### Min DAC Queue
 The is the smallest number of frames of audio in the DAC's hardware queue. If it goes too low, the DAC may begin to underrun.
 ##### Min Buffers
@@ -57,7 +57,7 @@ The following example is of an AirPlay 2 Buffered Audio Stream from a HomePod mi
 ```
          5.292055362 "rtsp.c:3112" Connection 1. AP2 Buffered Audio Stream.
          1.382815677 "player.c:2650" Connection 1: Playback Started -- AirPlay 2 Buffered.
-         7.899808955 "player.c:2491" Sync Error ms | Net Sync PPM | All Sync PPM | Min DAC Queue | Min Buffer Size | Output FPS (r) | Output FPS (c)
+         7.899808955 "player.c:2491" Av Sync Error (ms) | Net Sync PPM | All Sync PPM | Min DAC Queue | Min Buffer Size | Output FPS (r) | Output FPS (c)
 ...         
          8.014025361 "player.c:2491"         -1.69            2.8            2.8            7341              198k         44100.04         44100.35
          7.992082237 "player.c:2491"         -1.70            2.8            2.8            7332              188k         44100.04         44100.34

@@ -122,7 +122,7 @@ Invalid direct transitions (must not happen):
 - `main(...)`: full startup orchestration and permanent run loop.
 - `parse_options(...)`: reads defaults, config file, then command-line overrides.
 - `usage(...)`: prints runtime usage and backend lists.
-- `print_version(...)`: prints version string and exits.
+- `print_version(...)`: prints version string (callers decide whether to exit).
 - `exit_rtsp_listener()`: listener thread shutdown helper.
 - `exit_function()`: complete cleanup path for all initialized subsystems.
 - `handle_sigchld(...)`: reaps child processes from hook scripts.
@@ -152,11 +152,11 @@ At runtime, [shairport.c](../shairport.c) supervises threads rather than process
 
 On controlled exit, [shairport.c](../shairport.c) attempts shutdown in dependency-safe order:
 
-1. stop activity monitor
-2. stop DACP and optional control services
-3. stop metadata services
-4. deinit audio backend
-5. stop auxiliary threads (including RTSP listener)
+1. stop auxiliary threads registered with `atexit` after `exit_function` (notably RTSP listener)
+2. stop activity monitor
+3. stop DACP and optional control services
+4. stop metadata services
+5. deinit audio backend
 6. free dynamic config/service resources
 7. unregister mDNS advertisement
 
@@ -164,7 +164,7 @@ This minimizes dangling threads and partially torn-down services.
 
 ## mDNS Contract Notes
 
-The TinySVCmDNS path relies on a few data-shape guarantees that are now explicitly enforced:
+The following TinySVCmDNS notes are related system context, not logic implemented in [shairport.c](../shairport.c):
 
 - PTR target selection is null-safe: missing PTR target names are treated as absent data, not as a hard failure.
 - DNS labels are canonicalized to lowercase when name labels are created or parsed, and name comparison is case-insensitive.

@@ -13,7 +13,7 @@
 ## File
 
 - Source file: [audio_pw.c](../audio_pw.c)
-- Backend object: [audio_pw](../audio_pw.c#L657)
+- Backend object: [audio_pw](../audio_pw.c#L1675)
 
 ## Purpose
 
@@ -27,39 +27,43 @@ Main responsibilities:
 - Buffer player audio in an internal circular queue.
 - Feed PipeWire in the realtime process callback.
 - Report effective output delay from PipeWire timing + local queue occupancy.
-- Handle flush/stop by clearing queued audio and deactivating stream.
+- Handle flush/stop by clearing queued audio, with stop deactivating stream.
 
 ## Main Control Surface
 
-Callbacks exported by [audio_pw](../audio_pw.c#L657):
+Callbacks exported by [audio_pw](../audio_pw.c#L1675):
 
-- init: [init](../audio_pw.c#L188)
-- deinit: [deinit](../audio_pw.c#L173)
-- get_configuration: [get_configuration](../audio_pw.c#L289)
-- configure: [configure](../audio_pw.c#L293)
-- play: [play](../audio_pw.c#L507)
-- delay: [delay](../audio_pw.c#L550)
-- flush: [flush](../audio_pw.c#L630)
-- stop: [stop](../audio_pw.c#L641)
+- init: [init](../audio_pw.c#L1059)
+- deinit: [deinit](../audio_pw.c#L1030)
+- get_configuration: [get_configuration](../audio_pw.c#L1232)
+- configure: [configure](../audio_pw.c#L1236)
+- play: [play](../audio_pw.c#L1434)
+- delay: [delay](../audio_pw.c#L1477)
+- flush: [flush](../audio_pw.c#L1567)
+- stop: [stop](../audio_pw.c#L1649)
 
 Not implemented here:
 
-- help, start, is_running, stats, volume, parameters, mute.
+- help, start, is_running, stats.
+
+Conditionally implemented:
+
+- volume, parameters, mute (enabled when `pipewire.mixer_type` enables PipeWire mixer control).
 
 ## Internal Data Model
 
-1. Format mapping table [format_lookup](../audio_pw.c#L58)
+1. Format mapping table [format_lookup](../audio_pw.c#L76)
 - Restricts backend-supported formats to S16_LE, S16_BE, S32_LE, S32_BE.
 
 2. Circular software queue
 - Backing memory pointers: audio_lmb/audio_umb.
 - Queue head/tail: audio_toq/audio_eoq.
 - Occupancy tracking: audio_occupancy.
-- Protected by [buffer_mutex](../audio_pw.c#L66).
+- Protected by [buffer_mutex](../audio_pw.c#L84).
 
 3. PipeWire runtime handles
-- Thread loop + stream are held in global [data](../audio_pw.c#L84).
-- Stream callback is [on_process](../audio_pw.c#L99).
+- Thread loop + stream are held in global [data](../audio_pw.c#L103).
+- Stream callback is [on_process](../audio_pw.c#L923).
 
 4. Runtime flags
 - `stream_is_active`: whether stream is currently marked active.
@@ -73,7 +77,7 @@ This backend has an implicit lifecycle state machine based on stream connectivit
 States used here:
 
 - `pw_uninitialized`: PipeWire loop/stream not set up.
-- `pw_ready_inactive`: loop/stream exist, stream connected but inactive/corked equivalent.
+- `pw_ready_inactive`: loop/stream exist; stream is inactive and may be disconnected until configured.
 - `pw_active_streaming`: stream active and process callback is consuming queued audio.
 - `pw_active_filling`: stream active but queue empty, process callback writes silence.
 
@@ -102,7 +106,7 @@ stateDiagram-v2
 
 | From | Event / Guard | To | Side Effect |
 |---|---|---|---|
-| `pw_uninitialized` | `init()` | `pw_ready_inactive` | initialize PipeWire, create loop+stream |
+| `pw_uninitialized` | `init()` | `pw_ready_inactive` | initialize PipeWire, create loop+stream (connection happens in `configure()`) |
 | `pw_ready_inactive` | `configure()` | `pw_ready_inactive` | disconnect/reconnect stream and rebuild queue |
 | `pw_ready_inactive` | `play()` with activation | `pw_active_streaming` | mark stream active and enqueue audio |
 | `pw_ready_inactive` | `play()` then callback before data | `pw_active_filling` | active callback emits silence |
@@ -120,7 +124,7 @@ Invalid transitions (must not happen):
 
 ## Initialization Flow
 
-[init](../audio_pw.c#L188):
+[init](../audio_pw.c#L1059):
 
 1. Sets backend defaults (desired buffer length, interpolation threshold, latency offset).
 2. Parses audio options for `pipewire` stanza and backend-level options.
@@ -130,19 +134,19 @@ Invalid transitions (must not happen):
 - `pipewire.sink_target`
 4. Calls `pw_init(...)`.
 5. Creates threaded loop and stream with properties.
-6. Starts thread loop and leaves stream inactive until first playback.
+6. Starts thread loop and leaves stream unconnected/inactive until `configure()` + playback activation.
 
 ## Configuration Discovery
 
-- [check_settings](../audio_pw.c#L265) validates only format family compatibility for this backend.
-- [check_configuration](../audio_pw.c#L285) adapts chooser signature.
-- [get_configuration](../audio_pw.c#L289) delegates selection to shared `search_for_suitable_configuration(...)`.
+- [check_settings](../audio_pw.c#L1211) validates only format family compatibility for this backend.
+- [check_configuration](../audio_pw.c#L1228) adapts chooser signature.
+- [get_configuration](../audio_pw.c#L1232) delegates selection to shared `search_for_suitable_configuration(...)`.
 
 ## Stream Configuration Flow
 
-[configure](../audio_pw.c#L293):
+[configure](../audio_pw.c#L1236):
 
-1. If format changed, updates `current_encoded_output_format`.
+1. If reconfiguration is required for the requested format, enters reconnect path.
 2. Maps SPS format to PipeWire format/bytes-per-sample.
 3. Locks PipeWire loop and disconnects current stream if connected.
 4. Reallocates one-second circular queue sized to active rate/channels/format.
@@ -154,15 +158,11 @@ Invalid transitions (must not happen):
 7. Resets active/fill flags and unlocks loop.
 8. Returns channel map string for caller when requested.
 
-Invariant (retry safety):
-
-- A failed `pw_stream_connect(...)` must not leave backend state appearing configured for that format.
-- On connect failure, configured-format state is reset so a subsequent request for the same format still takes the reconfigure path.
-- This behavior is locked by regression coverage in [tests/test_audio_pw_safety.c](../tests/test_audio_pw_safety.c) (`test_configure_retry_semantics_after_connect_failure`).
+Helper-level retry semantics are covered in [tests/test_audio_pw_safety.c](../tests/test_audio_pw_safety.c), including `test_configure_retry_semantics_after_connect_failure`.
 
 ## Playback Flow
 
-[play](../audio_pw.c#L507):
+[play](../audio_pw.c#L1434):
 
 1. Activates stream on first use (`pw_stream_set_active(..., true)`).
 2. Converts samples to bytes for configured frame size.
@@ -171,7 +171,7 @@ Invariant (retry safety):
 
 ## Realtime Callback Flow
 
-[on_process](../audio_pw.c#L99):
+[on_process](../audio_pw.c#L923):
 
 1. Locks queue mutex and marks callback running.
 2. Dequeues a PipeWire buffer.
@@ -186,7 +186,7 @@ Invariant (retry safety):
 
 ## Delay Estimation
 
-[delay](../audio_pw.c#L550):
+[delay](../audio_pw.c#L1477):
 
 1. Attempts to obtain stable `pw_time` snapshots around queue occupancy sample.
 2. Uses PipeWire timing fields (`queued`, `buffered`, `delay`, rate info).
@@ -196,12 +196,12 @@ Invariant (retry safety):
 
 ## Flush and Stop
 
-- [flush](../audio_pw.c#L630): clears ring queue and enables silence fill.
-- [stop](../audio_pw.c#L641): clears ring queue, deactivates stream if active.
+- [flush](../audio_pw.c#L1567): clears ring queue and enables silence fill.
+- [stop](../audio_pw.c#L1649): clears ring queue, deactivates stream if active.
 
 ## Shutdown
 
-[deinit](../audio_pw.c#L173):
+[deinit](../audio_pw.c#L1030):
 
 1. Stops thread loop.
 2. Destroys stream and loop.
@@ -317,11 +317,11 @@ sequenceDiagram
 
 ## Practical Reading Order
 
-1. [audio_pw](../audio_pw.c#L657)
-2. [init](../audio_pw.c#L188)
-3. [check_settings](../audio_pw.c#L265) and [get_configuration](../audio_pw.c#L289)
-4. [configure](../audio_pw.c#L293)
-5. [play](../audio_pw.c#L507)
-6. [on_process](../audio_pw.c#L99)
-7. [delay](../audio_pw.c#L550)
-8. [flush](../audio_pw.c#L630), [stop](../audio_pw.c#L641), [deinit](../audio_pw.c#L173)
+1. [audio_pw](../audio_pw.c#L1675)
+2. [init](../audio_pw.c#L1059)
+3. [check_settings](../audio_pw.c#L1211) and [get_configuration](../audio_pw.c#L1232)
+4. [configure](../audio_pw.c#L1236)
+5. [play](../audio_pw.c#L1434)
+6. [on_process](../audio_pw.c#L923)
+7. [delay](../audio_pw.c#L1477)
+8. [flush](../audio_pw.c#L1567), [stop](../audio_pw.c#L1649), [deinit](../audio_pw.c#L1030)

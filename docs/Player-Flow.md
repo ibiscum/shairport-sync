@@ -22,17 +22,17 @@ For the network and timing side of packet delivery, see [RTP-Flow.md](RTP-Flow.m
 ## Major Entry Points
 
 - Packet ingestion: [player_put_packet](../player.c#L1454)
-- Playback loop thread: [player_thread_func](../player.c#L3472)
-- Playback thread startup: [player_play](../player.c#L5279)
-- Playback thread stop/teardown: [player_stop](../player.c#L5312)
-- Flush request: [player_flush](../player.c#L5262) and [do_flush](../player.c#L5252)
-- Volume policy application: [player_volume_without_notification](../player.c#L5025), [player_volume](../player.c#L5247)
+- Playback loop thread: [player_thread_func](../player.c#L3585)
+- Playback thread startup: [player_play](../player.c#L5500)
+- Playback thread stop/teardown: [player_stop](../player.c#L5541)
+- Flush request: [player_flush](../player.c#L5459) and [do_flush](../player.c#L5446)
+- Volume policy application: [player_volume_without_notification](../player.c#L5217), [player_volume](../player.c#L5441)
 
 ## High-Level Runtime Flow
 
 1. Session startup
-- [player_play](../player.c#L5279) prepares backend (if supported) and spawns player thread.
-- [player_thread_func](../player.c#L3472) initializes decoder/buffers/state and starts RTP worker threads.
+- [player_play](../player.c#L5500) prepares backend (if supported) and spawns player thread.
+- [player_thread_func](../player.c#L3585) initializes decoder/buffers/state and starts RTP worker threads.
 
 2. Packet arrival path
 - RTP receiver threads pass decoded packet payloads into [player_put_packet](../player.c#L1454).
@@ -40,27 +40,27 @@ For the network and timing side of packet delivery, see [RTP-Flow.md](RTP-Flow.m
 - Missing ranges are tracked and resend requests are emitted when timing gates allow.
 
 3. Frame release path
-- Player loop calls [buffer_get_frame](../player.c#L2037) to obtain the next timed frame.
+- Player loop calls [buffer_get_frame](../player.c#L2109) to obtain the next timed frame.
 - This stage handles buffering gates, flush windows, stale-frame drops, and lead-in silence priming.
 
 4. Decode/resample path
-- FFmpeg builds/updates decode + SWR chains using [prepare_decoding_chain](../player.c#L1044) and [setup_software_resampler](../player.c#L528).
-- Decoded AVFrames are converted to output-oriented interleaved PCM via [avframe_to_audio](../player.c#L1166).
+- FFmpeg builds/updates decode + SWR chains using [prepare_decoding_chain](../player.c#L1058) and [setup_software_resampler](../player.c#L542).
+- Decoded AVFrames are converted to output-oriented interleaved PCM via [avframe_to_audio](../player.c#L1194).
 - Non-FFmpeg ALAC path decodes directly into PCM packet buffers.
 
 5. Sync and correction path
 - Player computes sync error from timing anchor vs output delay measurements.
 - Applies correction decisions: frame stuffing/removal, initial frame skipping, or inserted silence.
-- Buffer shaping methods include [stuff_buffer_basic_32](../player.c#L2922), [stuff_buffer_vernier](../player.c#L2992), and optional [stuff_buffer_soxr_32](../player.c#L3140).
+- Buffer shaping methods include [stuff_buffer_basic_32](../player.c#L3004), [stuff_buffer_vernier](../player.c#L3074), and optional [stuff_buffer_soxr_32](../player.c#L3222).
 
 6. Output and telemetry
 - Output backend gets timed play calls from the player loop.
 - Statistics/metadata are periodically emitted (sync, rates, occupancy, resend metrics).
-- Volume and mute state are enforced by [player_volume_without_notification](../player.c#L5025).
+- Volume and mute state are enforced by [player_volume_without_notification](../player.c#L5217).
 
 7. Shutdown
-- [player_stop](../player.c#L5312) cancels/joins player thread.
-- Cleanup handler [player_thread_cleanup_handler](../player.c#L3332) stops backend, terminates worker threads, and frees decode/buffer resources.
+- [player_stop](../player.c#L5541) cancels/joins player thread.
+- Cleanup handler [player_thread_cleanup_handler](../player.c#L3434) stops backend, terminates worker threads, and frees decode/buffer resources.
 
 ## Possible Transitions
 
@@ -120,7 +120,7 @@ Invalid direct transitions (must not happen):
 
 ## Volume and Mute Policy
 
-- [player_volume_without_notification](../player.c#L5025) computes hardware/software attenuation split.
+- [player_volume_without_notification](../player.c#L5217) computes hardware/software attenuation split.
 - Supports three modes: software-only, hardware-only, or combined range extension.
 - Honors mute semantics, optional hardware mute, and volume control profile mapping.
 
@@ -146,12 +146,12 @@ sequenceDiagram
 
 ## Practical Reading Order
 
-1. [player_play](../player.c#L5279)
-2. [player_thread_func](../player.c#L3472)
+1. [player_play](../player.c#L5500)
+2. [player_thread_func](../player.c#L3585)
 3. [player_put_packet](../player.c#L1454)
-4. [buffer_get_frame](../player.c#L2037)
-5. [setup_software_resampler](../player.c#L528) and [prepare_decoding_chain](../player.c#L1044)
-6. [avframe_to_audio](../player.c#L1166)
-7. [stuff_buffer_basic_32](../player.c#L2922), [stuff_buffer_vernier](../player.c#L2992), [stuff_buffer_soxr_32](../player.c#L3140)
-8. [player_volume_without_notification](../player.c#L5025)
-9. [player_stop](../player.c#L5312) and [player_thread_cleanup_handler](../player.c#L3332)
+4. [buffer_get_frame](../player.c#L2109)
+5. [setup_software_resampler](../player.c#L542) and [prepare_decoding_chain](../player.c#L1058)
+6. [avframe_to_audio](../player.c#L1194)
+7. [stuff_buffer_basic_32](../player.c#L3004), [stuff_buffer_vernier](../player.c#L3074), [stuff_buffer_soxr_32](../player.c#L3222)
+8. [player_volume_without_notification](../player.c#L5217)
+9. [player_stop](../player.c#L5541) and [player_thread_cleanup_handler](../player.c#L3434)

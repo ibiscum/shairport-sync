@@ -64,7 +64,10 @@ This will execute the application and it will return its version information and
 ```
 3.3.6-libdaemon-OpenSSL-Avahi-sndio-sysconfdir:/etc
 ```
-There is no make install yet -- you're on your own.
+You can install it with:
+```
+# make install
+```
 
 Using the `sndio` backend
 ----

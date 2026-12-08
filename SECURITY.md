@@ -6,8 +6,8 @@ Please report security vulnerabilities **privately**, so a fix can be prepared
 before the issue is public.
 
 The preferred channel is GitHub's private vulnerability reporting: go to the
-[**Security** tab](https://github.com/mikebrady/shairport-sync/security) of this
-repository and click **Report a vulnerability**. This opens a private advisory
+[**Security** tab](https://github.com/mikebrady/shairport-sync/security) of the
+upstream repository and click **Report a vulnerability**. This opens a private advisory
 visible only to the maintainer and you.
 
 <!-- Optional: if you'd like an email fallback, add it here, e.g.

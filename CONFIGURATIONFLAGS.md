@@ -3,7 +3,7 @@ When the application is being built, these flags determine what capabilities are
 For example, to include DSP capabilities – needed for a loudness filter – you would include the `--with-convolution` flag in the list of
 options at the `./configure ...` stage when building the application. 
 
-In the following sections, Shairport Sync's compilation configuration options are detailed by catgegory.
+In the following sections, commonly used Shairport Sync compilation configuration options are grouped by category.
 
 ## AirPlay 2 or AirPlay
 
@@ -55,7 +55,7 @@ PipeWire and PulseAudio provide a default ALSA pseudo device, so that Shairport 
 
 - `--with-soxr` Enables Shairport Sync to use [libsoxr](https://sourceforge.net/p/soxr/wiki/Home/)-based resampling for improved interpolation. Recommended. 
 - `--with-apple-alac` Enables Shairport Sync to use the Apple ALAC Decoder. Requires [`libalac`](https://github.com/mikebrady/alac). Deprecated due to security issues.
-- `--with-convolution` Includes a convolution filter that can be used to apply effects such as frequency and phase correction, and a loudness filter that compensates for the non-linearity of the human auditory system. Requires `libsndfile`. Note that this is only available with audio at 44100 frames per second at present.
+- `--with-convolution` Includes a convolution filter that can be used to apply effects such as frequency and phase correction, and a loudness filter that compensates for the non-linearity of the human auditory system. Requires `libsndfile`. Convolution supports stereo and multichannel operation and selects impulse responses by sample rate and channel count.
 - `--with-ffmpeg` Enables classic Shairport Sync to use the [FFmpeg](https://ffmpeg.org) ALAC decoder and the FFmpeg software resampler to transcode, e.g. from 44100 to 48000 frames per second. Requires FFmpeg libraries. (Note: this is for Classic AirPlay only -- `--with-ffmpeg` is automatically enabled for AirPlay 2.)
 
 ## Metadata
@@ -167,12 +167,12 @@ For classic Shairport Sync, the options are as follows:
 
 AirPlay devices advertise their existence and status using [Zeroconf](http://www.zeroconf.org) (aka [Bonjour](https://en.wikipedia.org/wiki/Bonjour_(software))).
 
-AirPlay 2 operation requires the [Avahi](https://www.avahi.org) libraries, so the option `--with-avahi` is mandatory.
+Most AirPlay 2 installations use [Avahi](https://www.avahi.org) for service discovery, so the option `--with-avahi` is strongly recommended.
 
 For classic Shairport Sync, the options are as follows:
 
 The Zeroconf-related options are as follows:
-- `--with-avahi` Chooses [Avahi](https://www.avahi.org)-based Zeroconf support. This is mandatory for AirPlay 2 operation.
+- `--with-avahi` Chooses [Avahi](https://www.avahi.org)-based Zeroconf support. Strongly recommended for most AirPlay 2 installations.
 - `--with-tinysvcmdns` Chooses [tinysvcmdns](https://github.com/philippe44/TinySVCmDNS)-based Zeroconf support (deprecated).
 - `--with-external-mdns` Supports the use of ['avahi-publish-service'](https://linux.die.net/man/1/avahi-publish-service) or 'mDNSPublish' to advertise the service on Bonjour/ZeroConf.
 - `--with-dns_sd` Chooses `dns-sd` Zeroconf support.

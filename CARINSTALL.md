@@ -170,7 +170,7 @@ INTERFACESv4="wlan0"
 INTERFACESv6=""
 ```
 ### Set up the Startup Sequence
-Configure the startup sequence by adding commands to `/etc/rc.local`. If `/etc/rc.local` does not already exist, create it with owner and group `root` and permissons `755`. The commands will start the necessary services automatically after startup, depending on the `MODE` -- `DEC` for develoment mode, and `RUN` for normal operating mode.
+Configure the startup sequence by adding commands to `/etc/rc.local`. If `/etc/rc.local` does not already exist, create it with owner and group `root` and permissons `755`. The commands will start the necessary services automatically after startup, depending on the `MODE` -- `DEV` for development mode, and `RUN` for normal operating mode.
 
 The contents of `/etc/rc.local` should look like this:
 ```
@@ -314,7 +314,7 @@ When you are finished updating, you need to put the system back into its RUN mod
    ```
    MODE=RUN
    ```
-   Once again, do insert any spaces anywhere.
+   Once again, do not insert any spaces anywhere.
 
    
 2. Save and close the file and reboot. The system should start as it would if it was in the car.

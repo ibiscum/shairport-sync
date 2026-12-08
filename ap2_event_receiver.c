@@ -60,7 +60,7 @@ ssize_t ap2_event_port_send_message(rtsp_conn_info *conn, char *data, size_t dat
         debug(3, "Connection %d: Packet Received on Event Port with contents: \n--\n%s\n--\n",
               conn->connection_number, packet);
 
-        if ((result < 12) ||
+        if ((result < 13) ||
             (((strncmp((char *)packet, "RTSP/1.0 ", 9) != 0) &&
               (strncmp((char *)packet, "RTSP/1.1 ", 9) != 0))) ||
             (packet[9] < '0') || (packet[9] > '9') || (packet[10] < '0') || (packet[10] > '9') ||
@@ -162,7 +162,7 @@ void ap2_event_receiver_cleanup_handler(void *arg) {
   // debug(1, "Connection %d: AP2 Event Receiver Cleanup start.", conn->connection_number);
 #ifdef CONFIG_METADATA
   // this is here to ensure it's only performed once during a teardown of a ptp stream
-  if (conn->client_ip_string != NULL)
+  if (conn->client_ip_string[0] != '\0')
     send_ssnc_metadata('disc', conn->client_ip_string, strlen(conn->client_ip_string), 1);
 #endif
   pthread_mutex_lock(&conn->event_sender_mutex);
@@ -210,14 +210,14 @@ void *ap2_event_receiver(void *arg) {
       usleep(100000);
     };
 
-    debug(3, "Connection %d: AP2 Event Receiver RTP thread starting \"normal\" exit.",
+    debug(3, "Connection %d: AP2 Event Receiver thread starting \"normal\" exit.",
           conn->connection_number);
     pthread_cleanup_pop(1); // do the cleanup
   } else {
     debug(1, "Connection %d: could not accept an event socket", conn->connection_number);
     conn->event_channel_fd = -1;
   }
-  debug(2, "Connection %d: AP2 Event Receiver RTP thread \"normal\" exit.",
+  debug(2, "Connection %d: AP2 Event Receiver thread \"normal\" exit.",
         conn->connection_number);
   conn->ap2_event_receiver_exited = 1;
   pthread_exit(NULL);

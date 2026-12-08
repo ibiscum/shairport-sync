@@ -22,9 +22,9 @@ Callbacks exported by [audio_pipe](../audio_pipe.c#L178):
 - help: [help](../audio_pipe.c#L154)
 - init: [init](../audio_pipe.c#L101)
 - deinit: [deinit](../audio_pipe.c#L152)
+- prepare: [prepare](../audio_pipe.c#L51)
 - get_configuration: [get_configuration](../audio_pipe.c#L158)
 - configure: [configure](../audio_pipe.c#L165)
-- start: [start](../audio_pipe.c#L51)
 - play: [play](../audio_pipe.c#L73)
 - stop: [stop](../audio_pipe.c#L97)
 
@@ -168,9 +168,9 @@ Interpretation:
 2. Computes `bytes_per_frame = bytes_per_sample * channels`.
 3. Returns EINVAL only if format size is unknown (with fallback size used internally).
 
-## Start and Write Flow
+## Prepare and Write Flow
 
-[start](../audio_pipe.c#L51):
+[prepare](../audio_pipe.c#L51):
 
 - Attempts non-blocking open of FIFO for writing.
 - Treats ENXIO as non-fatal (no reader attached yet).
@@ -216,7 +216,7 @@ sequenceDiagram
     Player->>PipeBackend: init()
     PipeBackend->>FIFO: mkfifo(path)
     Player->>PipeBackend: configure(format)
-    Player->>PipeBackend: start()
+    Player->>PipeBackend: prepare()
     PipeBackend->>FIFO: open(O_WRONLY|O_NONBLOCK)
 
     loop streaming
@@ -237,7 +237,7 @@ sequenceDiagram
 2. [init](../audio_pipe.c#L101)
 3. [get_configuration](../audio_pipe.c#L158)
 4. [configure](../audio_pipe.c#L165)
-5. [start](../audio_pipe.c#L51)
+5. [prepare](../audio_pipe.c#L51)
 6. [play](../audio_pipe.c#L73)
 7. [stop](../audio_pipe.c#L97)
 8. [deinit](../audio_pipe.c#L152)

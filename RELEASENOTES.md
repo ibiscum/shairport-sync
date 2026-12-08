@@ -294,7 +294,7 @@ Version 3.3.6
 **Enhancements**
 * Add `SetAirplayVolume` to the native D-Bus `RemoteControl` interface.
 * Add `SetVolume` to the `MPRIS` interface.
-* Add a few sample commands, including `MPRIS` commands, to the [Sample D-Bus Commands](https://github.com/mikebrady/shairport-sync/blob/master/documents/sample%20dbus%20commands) document.
+* Add a few sample commands, including `MPRIS` commands, to the [Sample D-Bus Commands](https://github.com/mikebrady/shairport-sync/blob/master/docs/sample%20dbus%20commands) document.
 
 
 **Bug Fixes**
@@ -318,7 +318,7 @@ Version 3.3.5
 
 **Enhancements**
 * D-Bus interface enhancements: add `Convolution`, `ConvolutionGain` and `ConvolutionImpulseResponseFile` properties to the D-Bus interface. These properties can be set and changed at any time, even while playing. Implements the suggestion in Issue [#929](https://github.com/mikebrady/shairport-sync/issues/929). Thanks to [corrpel](https://github.com/corrpel) for the suggestion.
-* Update the [sample dbus commands](https://github.com/mikebrady/shairport-sync/blob/master/documents/sample%20dbus%20commands) document.
+* Update the [sample dbus commands](https://github.com/mikebrady/shairport-sync/blob/master/docs/sample%20dbus%20commands) document.
 
 **Pesky Changes**
 * D-Bus interface change: the D-Bus `LoudnessFilterActive` property has been changed to `Loudness`. The sample D-Bus client has been updated accordingly.

@@ -1,5 +1,5 @@
 # Get The Best from Shairport Sync
-Shairport Sync was designed to run best on dedicated stand-alone low-power "headless" Linux/FreeBSD systems with ALSA as the audio system
+Shairport Sync was designed to run best on dedicated stand-alone low-power "headless" Linux/FreeBSD systems with ALSA (on Linux) or `sndio` (on FreeBSD) as the audio system
 and with a decent CD-quality Digital to Analog Converter (DAC).
 
 ## CPU Power and Memory

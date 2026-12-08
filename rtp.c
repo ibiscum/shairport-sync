@@ -723,6 +723,7 @@ void *rtp_timing_receiver(void *arg) {
   uint64_t distant_receive_time, distant_transmit_time, arrival_time, return_time;
 
   uint64_t first_local_to_remote_time_difference = 0;
+  uint64_t previous_local_to_remote_time_difference = 0;
   uint64_t local_to_remote_time_jitter = 0;
   uint64_t local_to_remote_time_jitter_count = 0;
 
@@ -774,6 +775,7 @@ void *rtp_timing_receiver(void *arg) {
       local_to_remote_time_jitter_count = 0;
 
       first_local_to_remote_time_difference = 0;
+      previous_local_to_remote_time_difference = 0;
 
       sequence_number = 0;
       stat_n = 0;
@@ -899,6 +901,30 @@ void *rtp_timing_receiver(void *arg) {
               first_local_to_remote_time_difference = conn->local_to_remote_time_difference;
               // first_local_to_remote_time_difference_time = get_absolute_time_in_fp();
             }
+
+            if (previous_local_to_remote_time_difference != 0) {
+              int64_t jitter_sample =
+                  conn->local_to_remote_time_difference - previous_local_to_remote_time_difference;
+              uint64_t jitter_magnitude = (jitter_sample < 0) ? (uint64_t)(-jitter_sample)
+                                                              : (uint64_t)jitter_sample;
+              if (local_to_remote_time_jitter > UINT64_MAX - jitter_magnitude) {
+                debug(1, "local_to_remote_time_jitter overflow -- resetting jitter accumulator.");
+                local_to_remote_time_jitter = 0;
+                local_to_remote_time_jitter_count = 0;
+              }
+              local_to_remote_time_jitter += jitter_magnitude;
+              local_to_remote_time_jitter_count++;
+              if ((local_to_remote_time_jitter_count % 2500) == 0) {
+                debug(2,
+                      "Timing packet local-to-remote offset jitter over %" PRIu64
+                      " packets: mean %.1f ns (%.3f us).",
+                      local_to_remote_time_jitter_count,
+                      1.0 * local_to_remote_time_jitter / local_to_remote_time_jitter_count,
+                      (1.0 * local_to_remote_time_jitter / local_to_remote_time_jitter_count) /
+                          1000.0);
+              }
+            }
+            previous_local_to_remote_time_difference = conn->local_to_remote_time_difference;
 
             // here, let's try to use the timing pings that were selected because of their short
             // return times to

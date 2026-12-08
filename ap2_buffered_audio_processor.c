@@ -70,7 +70,7 @@ void addADTStoPacket(uint8_t *packet, int packetLen, int rate, int channel_confi
   // Channel Configuration
   // https://wiki.multimedia.cx/index.php/MPEG-4_Audio#Channel_Configurations
   // clang-format off
-  // 0: Defined in AOT Specifc Config
+  // 0: Defined in AOT Specific Config
   // 1: 1 channel: front-center
   // 2: 2 channels: front-left, front-right
   // 3: 3 channels: front-center, front-left, front-right
@@ -365,7 +365,9 @@ void *rtp_buffered_audio_processor(void *arg) {
         if (strerror_r(err, (char *)errorstring, sizeof(errorstring)) != 0)
           errmsg = "unknown error";
 #endif
-        debug(1, "error in rtp_buffered_audio_processor %d: \"%s\". Could not recv a data_len .",
+        debug(1,
+              "error in rtp_buffered_audio_processor %d: \"%s\". Could not receive a packet "
+              "length.",
               err, errmsg);
         errno = err;
         finished = 1;
@@ -614,7 +616,7 @@ void *rtp_buffered_audio_processor(void *arg) {
                     }
                   } else {
                     debug(2,
-                          "No session key, so the audio packet can not be deciphered -- skipped.");
+                          "No session key, so the audio packet cannot be deciphered -- skipped.");
                   }
 
                   if ((response == 0) && (new_payload_length > 0)) {

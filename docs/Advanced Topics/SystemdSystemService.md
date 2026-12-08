@@ -2,6 +2,9 @@
 
 This guide shows how to install and run Shairport Sync as a **system-level** `systemd` service (managed by PID 1, started at boot).
 
+> **Use this guide only when your audio path does _not_ depend on PipeWire or PulseAudio user services.**  
+> If PipeWire or PulseAudio is installed and used, run Shairport Sync as a **user service** instead; see [BUILD.md](../../BUILD.md#5-enable-and-start-service).
+
 ## 1. Install the `systemd` development metadata (for `--with-systemd-startup`)
 
 When you configure with `--with-systemd-startup`, the build system asks `pkg-config` for the `systemd` unit directory. On some distributions this requires `systemd-dev` (or equivalent).

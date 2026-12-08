@@ -29,7 +29,12 @@
  *
  */
 
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) &&                                \
+    (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+static const int host_bigendian = 1;
+#else
 static const int host_bigendian = 0;
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -1046,7 +1051,7 @@ alac_file *alac_create(int samplesize, int numchannels) {
     newfile->numchannels = numchannels;
     newfile->bytespersample = (samplesize / 8) * numchannels;
   } else {
-    fprintf(stderr, "FIXME: can not allocate memory for a new file in alac_cxreate.");
+    fprintf(stderr, "FIXME: can not allocate memory for a new file in alac_create.");
   }
   return newfile;
 }

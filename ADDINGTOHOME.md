@@ -19,7 +19,7 @@ Tap the `Add Accessory` panel or choose "Add Accessory" from the `+` symbol in t
 Step 2: "More options..."
 ---
 
-Step 2: Tap `More options...`
+Tap `More options...`
 
 ![IMG_3679](https://user-images.githubusercontent.com/4265913/157616118-79c6d494-ce6e-4666-a6de-53cb40d0e751.jpg)
 

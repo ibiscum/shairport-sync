@@ -81,9 +81,10 @@ Result: selected mode is constrained by compile-time feature availability.
 - Config file overrides: `metadata.enabled`, `metadata.include_cover_art`.
 - command-line controls: `-M`, `-g`.
 - Consistency checks:
-  - requesting cover art while metadata is disabled is rejected.
+  - CLI `-g` is rejected if metadata is disabled.
+  - MQTT cover publication is rejected unless cover art collection is enabled.
 
-Result: precedence applies, then dependency checks enforce coherent configuration.
+Result: precedence applies, then path-specific dependency checks enforce coherent configuration.
 
 ## Decision Logic Categories
 After precedence is applied, [shairport.c](../shairport.c) runs a second layer of decision logic:

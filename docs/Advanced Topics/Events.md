@@ -29,7 +29,7 @@ When audio starts, the `play begins` event occurs. When it stops, the `play ends
 ### Volume Adjustment
 Shairport Sync can run a program whenever the volume is set or changed.
 
-* Set `run_this_when_volume_changes` to the full path name to the program to run using the `general` group setting `run_this_when_volume_changes` _but also_ add a space character to the end of the name. This is because when a volume event occurs, Shairport Sync will append the new volume to the text you have specified in `run_this_when_volume_changes` and will then try to execute it.
+* Set `run_this_when_volume_is_set` to the full path name to the program to run using the `general` group setting `run_this_when_volume_is_set` _but also_ add a space character to the end of the name. This is because when a volume event occurs, Shairport Sync will append the new volume to the text you have specified in `run_this_when_volume_is_set` and will then try to execute it.
 
 For example, to use the `echo` command to log the volume setting, let's say that you have found that the full path name for `echo` is `/usr/bin/echo`, then you would specify `run_this_when_volume_is_set` as follows:
 ```
