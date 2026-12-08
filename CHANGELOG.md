@@ -53,13 +53,13 @@
   - `OPENBSD.md`
   - `README.md`
   - `TROUBLESHOOTING.md`
-  - `docs/Advanced Topics/Events.md`
-  - `docs/Advanced Topics/GetTheBest.md`
-  - `docs/Advanced Topics/InitialConfiguration.md`
-  - `docs/Advanced Topics/README.md`
-  - `docs/Advanced Topics/RunningMultipleInstances.md`
-  - `docs/Advanced Topics/Statistics.md`
-  - `docs/Advanced Topics/SystemdSystemService.md`
+  - `docs/Advanced-Topics/Events.md`
+  - `docs/Advanced-Topics/GetTheBest.md`
+  - `docs/Advanced-Topics/InitialConfiguration.md`
+  - `docs/Advanced-Topics/README.md`
+  - `docs/Advanced-Topics/RunningMultipleInstances.md`
+  - `docs/Advanced-Topics/Statistics.md`
+  - `docs/Advanced-Topics/SystemdSystemService.md`
 - Updates include:
   - corrected outdated function/line anchors and broken links,
   - aligned backend/API descriptions with current implementation details,
