@@ -2,8 +2,8 @@
 
 ## File
 
-- Source file: [audio_jack.c](../audio_jack.c)
-- Backend object: [audio_jack](../audio_jack.c#L432)
+- Source file: `audio_jack.c`
+- Backend object: `audio_jack`
 
 ## Purpose
 
@@ -24,14 +24,14 @@ Core responsibilities:
 
 ## Main Control Surface
 
-Callbacks exported by [audio_jack](../audio_jack.c#L432):
+Callbacks exported by `audio_jack`:
 
-- init: [jack_init](../audio_jack.c#L180)
-- deinit: [jack_deinit](../audio_jack.c#L310)
-- start: [jack_start](../audio_jack.c#L326)
-- flush: [jack_flush](../audio_jack.c#L347)
-- delay: [jack_delay](../audio_jack.c#L353)
-- play: [play](../audio_jack.c#L383)
+- init: `jack_init`
+- deinit: `jack_deinit`
+- start: `jack_start`
+- flush: `jack_flush`
+- delay: `jack_delay`
+- play: `play`
 
 Not implemented in this backend:
 
@@ -39,22 +39,22 @@ Not implemented in this backend:
 
 ## Data Path Architecture
 
-1. Producer path (non-realtime): [play](../audio_jack.c#L383)
+1. Producer path (non-realtime): `play`
 - Converts incoming interleaved 16-bit samples to JACK float format.
 - Optional soxr resampling to JACK sample rate.
 - Writes converted frames into lock-free ringbuffer.
 
-2. Consumer path (realtime): [process](../audio_jack.c#L113)
+2. Consumer path (realtime): `process`
 - Called by JACK for each processing cycle.
 - Reads available frames from ringbuffer using read vectors.
-- Deinterleaves into per-port JACK buffers via [deinterleave](../audio_jack.c#L94).
+- Deinterleaves into per-port JACK buffers via `deinterleave`.
 - Fills missing frames with silence on underflow.
 
 This decouples Shairport timing from JACK callback timing while preserving realtime safety in the process callback.
 
 ## Initialization Flow
 
-[jack_init](../audio_jack.c#L180):
+`jack_init`:
 
 1. Sets backend timing defaults and interpolation threshold.
 2. Restricts backend audio options to 44.1kHz, 16-bit LE, 2 channels via parse_audio_options.
@@ -66,10 +66,10 @@ This decouples Shairport timing from JACK callback timing while preserving realt
 4. Creates and mlocks ringbuffer.
 5. Opens JACK client and checks JACK sample rate policy.
 6. Registers callbacks:
-- [process](../audio_jack.c#L113)
-- [graph](../audio_jack.c#L160)
-- [error](../audio_jack.c#L176)
-- [info](../audio_jack.c#L179)
+- `process`
+- `graph`
+- `error`
+- `info`
 7. Registers output ports and activates client.
 8. Optionally autoconnects each output port to matching input ports.
 
@@ -77,14 +77,14 @@ This decouples Shairport timing from JACK callback timing while preserving realt
 
 ### Start
 
-[jack_start](../audio_jack.c#L326):
+`jack_start`:
 
 - Records current Shairport sample rate.
 - Creates or recreates soxr resampler when resampling is enabled.
 
 ### Play
 
-[play](../audio_jack.c#L383):
+`play`:
 
 - Acquires producer-side mutex.
 - Gets ringbuffer write vectors.
@@ -95,7 +95,7 @@ This decouples Shairport timing from JACK callback timing while preserving realt
 
 ### Process Callback
 
-[process](../audio_jack.c#L113):
+`process`:
 
 - Gets JACK per-port output buffers.
 - Handles pending flush request by advancing ringbuffer read pointer.
@@ -106,14 +106,14 @@ This decouples Shairport timing from JACK callback timing while preserving realt
 
 ### Graph Callback and Latency Baseline
 
-[graph](../audio_jack.c#L160):
+`graph`:
 
 - Recomputes output latency range for each port.
 - Stores average maximum latency in jack frames.
 
 ### Delay Reporting
 
-[jack_delay](../audio_jack.c#L353):
+`jack_delay`:
 
 - Reads ringbuffer occupancy and elapsed time since last producer transfer.
 - Computes delay in JACK frames:
@@ -122,14 +122,14 @@ This decouples Shairport timing from JACK callback timing while preserving realt
 
 ### Flush
 
-[jack_flush](../audio_jack.c#L347):
+`jack_flush`:
 
 - Sets a flag requesting process callback to discard buffered audio.
 - Flush happens in realtime-safe context inside process callback.
 
 ## Shutdown
 
-[jack_deinit](../audio_jack.c#L310):
+`jack_deinit`:
 
 - Deactivates and closes JACK client.
 - Frees ringbuffer.
@@ -137,8 +137,8 @@ This decouples Shairport timing from JACK callback timing while preserving realt
 
 ## Concurrency and Realtime Notes
 
-- [client_mutex](../audio_jack.c#L46) guards client lifecycle operations.
-- [buffer_mutex](../audio_jack.c#L45) guards producer-side ringbuffer writes and delay bookkeeping.
+- `client_mutex` guards client lifecycle operations.
+- `buffer_mutex` guards producer-side ringbuffer writes and delay bookkeeping.
 - Process callback does not take mutexes and avoids blocking operations.
 - Ringbuffer is mlocked to avoid paging and reduce realtime jitter risk.
 
@@ -170,11 +170,11 @@ sequenceDiagram
 
 ## Practical Reading Order
 
-1. [audio_jack](../audio_jack.c#L432)
-2. [jack_init](../audio_jack.c#L180)
-3. [process](../audio_jack.c#L113) and [deinterleave](../audio_jack.c#L94)
-4. [play](../audio_jack.c#L383)
-5. [graph](../audio_jack.c#L160)
-6. [jack_delay](../audio_jack.c#L353)
-7. [jack_flush](../audio_jack.c#L347)
-8. [jack_deinit](../audio_jack.c#L310)
+1. `audio_jack`
+2. `jack_init`
+3. `process` and `deinterleave`
+4. `play`
+5. `graph`
+6. `jack_delay`
+7. `jack_flush`
+8. `jack_deinit`

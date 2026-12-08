@@ -94,12 +94,12 @@ Stereo repeats entropy+predictor reconstruction for both channels.
 
 ## Core Algorithms
 
-## Bit reader primitives
+### Bit reader primitives
 
 - `readbits_16`, `readbits`, `readbit`, `unreadbits` provide big-endian bit extraction over byte stream.
 - `input_buffer_bitaccumulator` tracks sub-byte position.
 
-## Entropy decode
+### Entropy decode
 
 - `entropy_decode_value` decodes Rice-coded values with escape/raw fallback for large prefixes.
 - `entropy_rice_decode` performs:
@@ -108,7 +108,7 @@ Stereo repeats entropy+predictor reconstruction for both channels.
   - history update,
   - zero-run special case expansion when history is low.
 
-## Predictor reconstruction
+### Predictor reconstruction
 
 - `predictor_decompress_fir_adapt` reconstructs PCM from residuals.
 - Handles three cases:
@@ -116,7 +116,7 @@ Stereo repeats entropy+predictor reconstruction for both channels.
   - fast differential form when coefficient count is `0x1f`
   - general adaptive FIR case with coefficient adaptation from residual sign/magnitude.
 
-## Deinterlacing
+### Deinterlacing
 
 - `deinterlace_16` and `deinterlace_24` rebuild left/right channels from ALAC interlaced representation.
 - Supports plain interlacing and weighted interlacing using `interlacing_shift` and `interlacing_leftweight`.
@@ -136,9 +136,9 @@ In this project, these fields are populated in `player.c:init_alac_decoder` from
 
 Useful code anchors for quick navigation:
 
-- `player.c`: `unencrypted_packet_decode` (dispatch), `init_alac_decoder` (config).
-- `alac.c`: `alac_create`, `alac_allocate_buffers`, `alac_decode_frame`, `alac_free`.
-- `alac.c`: `entropy_rice_decode`, `predictor_decompress_fir_adapt`, `deinterlace_16`, `deinterlace_24`.
+- [unencrypted_packet_decode](../player.c#L185) (dispatch), [init_alac_decoder](../player.c#L225) (config)
+- [alac_create](../alac.c#L1046), [alac_allocate_buffers](../alac.c#L85), [alac_decode_frame](../alac.c#L656), [alac_free](../alac.c#L66)
+- [entropy_rice_decode](../alac.c#L347), [predictor_decompress_fir_adapt](../alac.c#L416), [deinterlace_16](../alac.c#L536), [deinterlace_24](../alac.c#L587)
 
 ## Known Limitations Noted In Code
 

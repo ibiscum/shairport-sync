@@ -8,7 +8,7 @@ Here you will find links to some advanced features and things you can do with Sh
 * [Running as a system service with systemd units](SystemdSystemService.md).
 * [Running Multiple AirPlay 2 Instances](RunningMultipleInstances.md) on one host – one independent AirPlay 2 zone per room from a single machine, VM, or set of containers.
 * [Splitting a Surround Card into Per-Room Outputs](SplittingASurroundCard.md) – carve one multichannel ALSA card into several independent stereo outputs, one per room.
-* Setting up an [MQTT](../MQTT.md) system.
+* Setting up an [MQTT](../../MQTT.md) system.
 * [Digital Signal Processing](https://github.com/mikebrady/shairport-sync/wiki/Digital-Signal-Processing-with-Shairport-Sync).
 * [Car Installation](../../CARINSTALL.md)
 – build an isolated WiFi network containing a Shairport Sync player on a Raspberry Pi. Suitable for a car radio with an `aux` input or for the stereo in that broadband-free holiday cottage.

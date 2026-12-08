@@ -178,6 +178,17 @@ On playback pause/stop:
 
 ## Navigation Anchors
 
-- `activity_monitor.c`: `going_active`, `going_inactive`, `activity_monitor_signify_activity`, `activity_monitor_thread_code`, `activity_monitor_start`, `activity_monitor_stop`.
-- `shairport.c`: activity monitor start/stop lifecycle calls.
-- `rtsp.c`: activity transitions from transport/control events via `activity_monitor_signify_activity`.
+- [activity_monitor.c](../activity_monitor.c):
+  [going_active](../activity_monitor.c#L60),
+  [going_inactive](../activity_monitor.c#L80),
+  [activity_monitor_signify_activity](../activity_monitor.c#L100),
+  [activity_monitor_thread_code](../activity_monitor.c#L145),
+  [activity_monitor_start](../activity_monitor.c#L264),
+  [activity_monitor_stop](../activity_monitor.c#L286)
+- [shairport.c](../shairport.c):
+  [activity_monitor_start lifecycle call](../shairport.c#L3787),
+  [activity_monitor_stop lifecycle call](../shairport.c#L2316)
+- [rtsp.c](../rtsp.c):
+  [activity transition to active](../rtsp.c#L965),
+  [activity transition to inactive](../rtsp.c#L1550) via
+  [activity_monitor_signify_activity](../activity_monitor.c#L100)

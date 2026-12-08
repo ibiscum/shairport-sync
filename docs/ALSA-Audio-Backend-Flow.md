@@ -3,7 +3,7 @@
 ## File
 
 - Source file: [audio_alsa.c](../audio_alsa.c)
-- Backend object: [audio_alsa](../audio_alsa.c#L113)
+- Backend object: [audio_alsa](../audio_alsa.c#L120)
 
 ## Purpose
 
@@ -21,16 +21,16 @@ It is responsible for:
 
 The backend exports an audio_output function table:
 
-- init: [init](../audio_alsa.c#L1167)
-- deinit: [deinit](../audio_alsa.c#L1623)
-- prepare: [prepare](../audio_alsa.c#L1645)
-- get_configuration: [get_configuration](../audio_alsa.c#L2420)
-- configure: [configure](../audio_alsa.c#L1593)
-- play: [play](../audio_alsa.c#L2132)
-- flush: [flush](../audio_alsa.c#L2170)
-- stop: [stop](../audio_alsa.c#L2184)
-- delay/stats: [delay](../audio_alsa.c#L1895), [stats](../audio_alsa.c#L1928)
-- volume/mute (when available): [volume](../audio_alsa.c#L2237), [mute](../audio_alsa.c#L2242)
+- init: [init](../audio_alsa.c#L1179)
+- deinit: [deinit](../audio_alsa.c#L1633)
+- prepare: [prepare](../audio_alsa.c#L1655)
+- get_configuration: [get_configuration](../audio_alsa.c#L2433)
+- configure: [configure](../audio_alsa.c#L1603)
+- play: [play](../audio_alsa.c#L2145)
+- flush: [flush](../audio_alsa.c#L2183)
+- stop: [stop](../audio_alsa.c#L2197)
+- delay/stats: [delay](../audio_alsa.c#L1903), [stats](../audio_alsa.c#L1935)
+- volume/mute (when available): [volume](../audio_alsa.c#L2250), [mute](../audio_alsa.c#L2255)
 
 ## State Model
 
@@ -40,7 +40,7 @@ Backend state is tracked with:
 - abm_connected
 - abm_playing
 
-Defined near [alsa_backend_state](../audio_alsa.c#L43).
+Defined near [alsa_backend_state](../audio_alsa.c#L57).
 
 ## Possible Transitions
 
@@ -87,20 +87,20 @@ Invalid direct transitions (must not happen):
 
 ## Startup and Configuration Flow
 
-1. [init](../audio_alsa.c#L1167)
+1. [init](../audio_alsa.c#L1179)
 - Sets backend defaults (mmap policy, stall limits, standby behavior).
 - Reads configuration options and command-line overrides.
-- Starts [alsa_buffer_monitor_thread_code](../audio_alsa.c#L2256).
+- Starts [alsa_buffer_monitor_thread_code](../audio_alsa.c#L2269).
 
-2. [prepare](../audio_alsa.c#L1645)
-- Calls [get_permissible_configuration_settings](../audio_alsa.c#L242).
+2. [prepare](../audio_alsa.c#L1655)
+- Calls [get_permissible_configuration_settings](../audio_alsa.c#L249).
 - Builds a compatibility table for channel/rate/format combinations.
 
-3. [get_configuration](../audio_alsa.c#L2420)
+3. [get_configuration](../audio_alsa.c#L2433)
 - Verifies output device availability.
 - Selects best compatible encoded format through the shared chooser.
 
-4. [configure](../audio_alsa.c#L1593)
+4. [configure](../audio_alsa.c#L1603)
 - Re-opens ALSA if output format changed.
 - Exposes channel map string when available.
 
@@ -108,8 +108,8 @@ Invalid direct transitions (must not happen):
 
 Open sequence is split across:
 
-- [do_open](../audio_alsa.c#L2051)
-- [actual_open_alsa_device](../audio_alsa.c#L690)
+- [do_open](../audio_alsa.c#L2064)
+- [actual_open_alsa_device](../audio_alsa.c#L702)
 
 Key actions:
 
@@ -125,40 +125,40 @@ Key actions:
 
 Mixer setup is prepared via:
 
-- [prepare_mixer](../audio_alsa.c#L1046)
-- [open_mixer](../audio_alsa.c#L624)
+- [prepare_mixer](../audio_alsa.c#L1058)
+- [open_mixer](../audio_alsa.c#L644)
 
 Volume/mute handling:
 
-- External volume requests call [volume](../audio_alsa.c#L2237) -> [do_volume](../audio_alsa.c#L2194).
-- External mute requests call [mute](../audio_alsa.c#L2242) -> [set_mute_state](../audio_alsa.c#L1647).
+- External volume requests call [volume](../audio_alsa.c#L2250) -> [do_volume](../audio_alsa.c#L2209).
+- External mute requests call [mute](../audio_alsa.c#L2255) -> [set_mute_state](../audio_alsa.c#L1664).
 - Hardware mute is used only when available and allowed by configuration.
 
 ## Playback and Error Recovery
 
 Playback path:
 
-- [play](../audio_alsa.c#L2132) ensures open state and calls [do_play](../audio_alsa.c#L1972).
-- [do_play](../audio_alsa.c#L1972) writes frames and updates counters.
+- [play](../audio_alsa.c#L2145) ensures open state and calls [do_play](../audio_alsa.c#L1979).
+- [do_play](../audio_alsa.c#L1979) writes frames and updates counters.
 
 Recovery behavior:
 
 - Handles underrun (EPIPE) via snd_pcm_recover.
 - Handles suspended stream (ESTRPIPE) via resume/prepare.
 - Tracks discontinuities using frames_sent_break_occurred.
-- Flags unfixable conditions through [handle_unfixable_error](../audio_alsa.c#L203).
+- Flags unfixable conditions through [handle_unfixable_error](../audio_alsa.c#L212).
 
 ## Delay and Synchronization Data
 
 Delay engines:
 
-- Standard: [standard_delay_and_status](../audio_alsa.c#L1696).
-- Precision timestamp aware: [precision_delay_and_status](../audio_alsa.c#L1725).
+- Standard: [standard_delay_and_status](../audio_alsa.c#L1703).
+- Precision timestamp aware: [precision_delay_and_status](../audio_alsa.c#L1732).
 
 Public reporting entry points:
 
-- [delay](../audio_alsa.c#L1895)
-- [stats](../audio_alsa.c#L1928)
+- [delay](../audio_alsa.c#L1903)
+- [stats](../audio_alsa.c#L1935)
 
 Precision mode can account for elapsed frames since last driver timestamp update and includes DAC stall observation logic.
 
@@ -166,7 +166,7 @@ Precision mode can account for elapsed frames since last driver timestamp update
 
 Thread entry:
 
-- [alsa_buffer_monitor_thread_code](../audio_alsa.c#L2256)
+- [alsa_buffer_monitor_thread_code](../audio_alsa.c#L2269)
 
 Behavior:
 
@@ -178,9 +178,9 @@ Behavior:
 
 ## Shutdown
 
-- [flush](../audio_alsa.c#L2170) drops/prepares stream unless keep_dac_busy is active.
-- [stop](../audio_alsa.c#L2184) closes device unless keep_dac_busy is active.
-- [deinit](../audio_alsa.c#L1623) closes device, cancels monitor thread, joins it, and frees backend resources.
+- [flush](../audio_alsa.c#L2183) drops/prepares stream unless keep_dac_busy is active.
+- [stop](../audio_alsa.c#L2197) closes device unless keep_dac_busy is active.
+- [deinit](../audio_alsa.c#L1633) closes device, cancels monitor thread, joins it, and frees backend resources.
 
 ## Short Sequence Diagram
 
@@ -211,12 +211,12 @@ sequenceDiagram
 
 ## Practical Reading Order
 
-1. [audio_alsa](../audio_alsa.c#L113)
-2. [init](../audio_alsa.c#L1167)
-3. [prepare](../audio_alsa.c#L1645)
-4. [get_configuration](../audio_alsa.c#L2420)
-5. [configure](../audio_alsa.c#L1593)
-6. [do_open](../audio_alsa.c#L2051) and [actual_open_alsa_device](../audio_alsa.c#L690)
-7. [play](../audio_alsa.c#L2132) and [do_play](../audio_alsa.c#L1972)
-8. [delay](../audio_alsa.c#L1895) and [stats](../audio_alsa.c#L1928)
-9. [flush](../audio_alsa.c#L2170), [stop](../audio_alsa.c#L2184), [deinit](../audio_alsa.c#L1623)
+1. [audio_alsa](../audio_alsa.c#L120)
+2. [init](../audio_alsa.c#L1179)
+3. [prepare](../audio_alsa.c#L1655)
+4. [get_configuration](../audio_alsa.c#L2433)
+5. [configure](../audio_alsa.c#L1603)
+6. [do_open](../audio_alsa.c#L2064) and [actual_open_alsa_device](../audio_alsa.c#L702)
+7. [play](../audio_alsa.c#L2145) and [do_play](../audio_alsa.c#L1979)
+8. [delay](../audio_alsa.c#L1903) and [stats](../audio_alsa.c#L1935)
+9. [flush](../audio_alsa.c#L2183), [stop](../audio_alsa.c#L2197), [deinit](../audio_alsa.c#L1633)
