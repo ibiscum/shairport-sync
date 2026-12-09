@@ -100,6 +100,12 @@ if test "x$with_pipe" = "xyes" ; then
 fi
 AM_CONDITIONAL([USE_PIPE], [test "x$with_pipe" = "xyes" ])
 
+AC_ARG_WITH([blockaudio],[AS_HELP_STRING([--with-blockaudio],[build the blockaudio backend, which writes timed blocks of audio to a unix pipe])])
+if test "x$with_blockaudio" = "xyes" ; then
+  AC_DEFINE([CONFIG_BLOCKAUDIO], 1, [Include an audio backend to output timed blocks of audio to a unix pipe.])
+fi
+AM_CONDITIONAL([USE_BLOCKAUDIO], [test "x$with_blockaudio" = "xyes" ])
+
 # Check to see if we should include the System V initscript
 
 AC_ARG_WITH([systemv-startup],[AS_HELP_STRING([--with-systemv-startup],[install a System V startup script during a make install])])
@@ -411,6 +417,14 @@ AM_CONDITIONAL([USE_MQTT], [test "x$with_mqtt_client" = "xyes"])
 if test "x$with_mqtt_client" = "xyes" && test "x$with_avahi" != "xyes" ; then
   AC_MSG_WARN([MQTT needs Avahi for remote control functionality. With the current configuration settings, only metadata publishing will be supported.])
 fi
+
+# Look for the MediaRemote relay flag.
+AC_ARG_WITH(mrp-relay, [AS_HELP_STRING([--with-mrp-relay],[include the MediaRemote relay, so that iPhones, iPads and Macs can show now-playing information and controls for Shairport Sync (AirPlay 2 only, experimental)])])
+if test "x$with_mrp_relay" = "xyes" ; then
+  AS_IF([test "x$with_airplay_2" != "xyes"], [AC_MSG_ERROR([--with-mrp-relay requires --with-airplay-2.])])
+  AC_DEFINE([CONFIG_MRP_RELAY], 1, [Include the MediaRemote relay.])
+fi
+AM_CONDITIONAL([USE_MRP_RELAY], [test "x$with_mrp_relay" = "xyes"])
 
 if test "x$with_mpris_interface" = "xyes" || test "x$with_dbus_interface" = "xyes" || test "x$with_mqtt_client" = "xyes" ; then
   REQUESTED_EXTENDED_METADATA_AND_REMOTE_CONTROL_SUPPORT=1

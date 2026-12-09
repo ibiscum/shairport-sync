@@ -1,7 +1,7 @@
 /*
  * mDNS registration handler. This file is part of Shairport.
  * Copyright (c) Paul Lietar 2013
- * Amendments and updates copyright (c) Mike Brady 2014--2025
+ * Amendments and updates copyright (c) Mike Brady 2014--2026
  * All rights reserved.
  *
  * Permission is hereby granted, free of charge, to any person
@@ -25,6 +25,22 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
+/*
+ * Registry-driven "external" backends: each record in the mDNS registry is
+ * advertised by its own child process, running
+ *
+ *   external-avahi:   avahi-publish-service <name> <type> <port> <key=value>...
+ *                     (or, if that is not installed, mDNSPublish with the same arguments)
+ *   external-dns-sd:  dns-sd -R <name> <type> local <port> <key=value>...
+ *
+ * A child process can not have its text changed, so when a record changes the
+ * child is stopped and a new one started; the service goes away and comes back.
+ * When a record is removed its child is stopped.
+ *
+ * The registry serialises its publisher callbacks, and mdns_start / mdns_stop are
+ * called when no callback can be running, so the table needs no lock of its own.
+ */
+
 #include "common.h"
 #include "mdns.h"
 #include <errno.h>
@@ -34,8 +50,25 @@
 #include <string.h>
 #include <unistd.h>
 #include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
-int mdns_pid = 0;
+typedef enum { STYLE_AVAHI, STYLE_DNS_SD } style_t;
+
+typedef struct {
+  int used;
+  char type[32];
+  pid_t pid;
+} child_t;
+
+static child_t children[MDNS_MAX_RECORDS];
+static const char *program = NULL; // the command found by mdns_start
+static style_t style = STYLE_AVAHI;
 
 static void kill_mdns_child(void);
 
@@ -75,6 +108,7 @@ static int fork_execvp(const char *file, char *const argv[]) {
         if (read(execpipe[0], &childErrno, sizeof(childErrno)) ==
             sizeof(childErrno)) { // We received errno
           errno = childErrno;
+          waitpid(pid, NULL, 0); // reap the child that failed to exec
         } else {
           response = pid;
         }
@@ -114,18 +148,113 @@ static int mdns_external_avahi_register(char *ap1name, __attribute__((unused)) c
   if (pid >= 0) {
     mdns_pid = pid;
     return 0;
-  } else
-    warn("Calling %s failed !", argv[0]);
+  int found = 0;
+  char *save = NULL;
+  for (char *dir = strtok_r(copy, ":", &save); dir != NULL && !found;
+       dir = strtok_r(NULL, ":", &save)) {
+    char full[1024];
+    snprintf(full, sizeof full, "%s/%s", dir, name);
+    found = (access(full, X_OK) == 0);
+  }
+  free(copy);
+  return found;
+}
 
-  argv[0] = "mDNSPublish";
-  pid = fork_execvp(argv[0], argv);
-  if (pid >= 0) {
-    mdns_pid = pid;
-    return 0;
-  } else
-    warn("Calling %s failed !", argv[0]);
+static child_t *find_child(const char *type) {
+  for (int i = 0; i < MDNS_MAX_RECORDS; i++)
+    if (children[i].used && (strcasecmp(children[i].type, type) == 0))
+      return &children[i];
+  return NULL;
+}
 
-  // If we reach here, both execvp calls failed.
+// Stops the child and waits for it, so no zombie is left.
+static void stop_child(child_t *c) {
+  if (c->pid > 0) {
+    kill(c->pid, SIGTERM);
+    int done = 0;
+    for (int i = 0; i < 100 && !done; i++) { // up to two seconds
+      pid_t r = waitpid(c->pid, NULL, WNOHANG);
+      if ((r == c->pid) || (r < 0)) // reaped, or someone else has (e.g. SIGCHLD is ignored)
+        done = 1;
+      else
+        usleep(20000);
+    }
+    if (!done) {
+      debug(1, "mdns_external: the %s process ignored SIGTERM.", c->type);
+      kill(c->pid, SIGKILL);
+      waitpid(c->pid, NULL, 0);
+    }
+  }
+  memset(c, 0, sizeof(child_t));
+}
+
+// Starts the child process for a record. Returns its pid, or -1.
+static int spawn(const mdns_service_record *rec) {
+  char port[8];
+  snprintf(port, sizeof port, "%u", (unsigned)rec->port);
+
+  const char *argv[MDNS_MAX_KV + 8];
+  int n = 0;
+  argv[n++] = program;
+  if (style == STYLE_DNS_SD)
+    argv[n++] = "-R";
+  argv[n++] = rec->instance_name;
+  argv[n++] = rec->service_type;
+  if (style == STYLE_DNS_SD)
+    argv[n++] = "local";
+  argv[n++] = port;
+  for (size_t i = 0; i < rec->n; i++)
+    argv[n++] = mdns_record_get(rec, i);
+  argv[n] = NULL;
+  return fork_execvp(program, (char *const *)argv);
+}
+
+static void external_publish(const mdns_service_record *rec, mdns_put_result why, void *ctx) {
+  (void)why; // added or replaced: either way, the child has to describe the record as it is now
+  (void)ctx;
+  child_t *c = find_child(rec->service_type);
+  if (c != NULL)
+    stop_child(c); // a child can not be changed: replace it
+  else {
+    for (int i = 0; i < MDNS_MAX_RECORDS; i++)
+      if (!children[i].used) {
+        c = &children[i];
+        break;
+      }
+    if (c == NULL) {
+      warn("mdns_external: no free slot for a record of type %s.", rec->service_type);
+      return;
+    }
+  }
+
+  int pid = spawn(rec);
+  if (pid < 0) {
+    warn("Calling %s for \"%s\" (%s) failed!", program, rec->instance_name, rec->service_type);
+    memset(c, 0, sizeof(child_t));
+    return;
+  }
+  c->used = 1;
+  c->pid = pid;
+  snprintf(c->type, sizeof c->type, "%s", rec->service_type);
+}
+
+static void external_unpublish(const mdns_service_record *rec, void *ctx) {
+  (void)ctx;
+  child_t *c = find_child(rec->service_type);
+  if (c != NULL)
+    stop_child(c);
+}
+
+static int start_with(style_t s, const char *const candidates[]) {
+  memset(children, 0, sizeof(children));
+  for (int i = 0; candidates[i] != NULL; i++)
+    if (program_available(candidates[i])) {
+      program = candidates[i];
+      style = s;
+      return 0;
+    }
+  warn("mdns_external: none of the commands needed is installed (%s%s).", candidates[0],
+       candidates[1] != NULL ? ", ..." : "");
   return -1;
 }
 
@@ -173,15 +302,19 @@ static void kill_mdns_child(void) {
 }
 
 mdns_backend mdns_external_avahi = {.name = "external-avahi",
-                                    .mdns_register = mdns_external_avahi_register,
-                                    .mdns_unregister = kill_mdns_child,
+                                    .mdns_start = external_avahi_start,
+                                    .mdns_stop = external_stop,
+                                    .mdns_publish = external_publish,
+                                    .mdns_unpublish = external_unpublish,
                                     .mdns_dacp_monitor_start = NULL,
                                     .mdns_dacp_monitor_set_id = NULL,
                                     .mdns_dacp_monitor_stop = NULL};
 
 mdns_backend mdns_external_dns_sd = {.name = "external-dns-sd",
-                                     .mdns_register = mdns_external_dns_sd_register,
-                                     .mdns_unregister = kill_mdns_child,
+                                     .mdns_start = external_dns_sd_start,
+                                     .mdns_stop = external_stop,
+                                     .mdns_publish = external_publish,
+                                     .mdns_unpublish = external_unpublish,
                                      .mdns_dacp_monitor_start = NULL,
                                      .mdns_dacp_monitor_set_id = NULL,
                                      .mdns_dacp_monitor_stop = NULL};

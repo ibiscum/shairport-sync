@@ -1,7 +1,7 @@
 /*
  * mDNS registration handler. This file is part of Shairport.
  * Copyright (c) James Laird 2013
- * Modifications, updates and additions (c) Mike Brady 2014--2025
+ * Modifications, updates and additions (c) Mike Brady 2014--2026
  * All rights reserved.
  *
  * Permission is hereby granted, free of charge, to any person
@@ -31,13 +31,21 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "mdns_registry.h"
+
+
+// there'll probably be a different init for each backend type... but initially just one.
+void mdns_init() {
+}
 
 #ifdef CONFIG_AVAHI
 extern mdns_backend mdns_avahi;
 #endif
+
 #ifdef CONFIG_DNS_SD
 extern mdns_backend mdns_dns_sd;
 #endif
+
 #ifdef CONFIG_TINYSVCMDNS
 extern mdns_backend mdns_tinysvcmdns;
 #endif
@@ -46,6 +54,7 @@ extern mdns_backend mdns_tinysvcmdns;
 extern mdns_backend mdns_external_avahi;
 extern mdns_backend mdns_external_dns_sd;
 #endif
+
 #ifdef CONFIG_METADATA
 extern mdns_backend mdns_metadata;
 #endif
@@ -99,9 +108,10 @@ void mdns_register(char **txt_records, char **secondary_txt_records) {
     snprintf(p, 3, "%02X", config.ap1_prefix[i]);
     p += 2;
   }
-  *p++ = '@';
-  strcpy(p, config.service_name);
+  return error;
+}
 
+void mdns_register(void) {
   mdns_backend **b = NULL;
   config.mdns = NULL;
 
@@ -127,8 +137,7 @@ void mdns_register(char **txt_records, char **secondary_txt_records) {
   } else {
     // default -- pick the first back end
     for (b = mdns_backends; *b; b++) {
-      int error = (*b)->mdns_register(ap1_service_name, config.service_name, config.port,
-                                      txt_records, secondary_txt_records);
+      int error = start_backend(*b);
       if (error >= 0) {
         config.mdns = *b;
         break;

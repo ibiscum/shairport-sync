@@ -390,7 +390,7 @@ int start_mpris_service() {
 
   free(bus_name);
   bus_name = dbus_bus_name("org.mpris.MediaPlayer2.ShairportSync", config.dbus_nametag);
-  debug(1, "Looking for an MPRIS interface \"%s\" on the %s bus.", bus_name,
+  debug(2, "Looking for an MPRIS interface \"%s\" on the %s bus.", bus_name,
         (mpris_bus_type == G_BUS_TYPE_SESSION) ? "session" : "system");
   ownerID = g_bus_own_name(mpris_bus_type, bus_name, G_BUS_NAME_OWNER_FLAGS_NONE,
                            on_mpris_bus_acquired, on_mpris_name_acquired, on_mpris_name_lost, NULL,
