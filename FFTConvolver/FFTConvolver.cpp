@@ -84,6 +84,10 @@ bool FFTConvolver::init(size_t blockSize, const Sample *ir, size_t irLen) {
     return false;
   }
 
+  if ((ir == nullptr) && (irLen != 0)) {
+    return false;
+  }
+
   // Ignore zeros at the end of the impulse response because they only waste computation time
   while (irLen > 0 && ::fabs(ir[irLen - 1]) < 0.000001f) {
     --irLen;
@@ -95,8 +99,7 @@ bool FFTConvolver::init(size_t blockSize, const Sample *ir, size_t irLen) {
 
   _blockSize = NextPowerOf2(blockSize);
   _segSize = 2 * _blockSize;
-  _segCount =
-      static_cast<size_t>(::ceil(static_cast<float>(irLen) / static_cast<float>(_blockSize)));
+  _segCount = (irLen + _blockSize - 1) / _blockSize;
   _fftComplexSize = audiofft::AudioFFT::ComplexSize(_segSize);
 
   // FFT

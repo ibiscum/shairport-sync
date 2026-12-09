@@ -67,16 +67,18 @@ bool ConvolverThreadPool::init(size_t numThreads, size_t numConvolvers) {
   // Create convolver instances (but don't initialize them yet)
   _convolvers.resize(numConvolvers);
   for (size_t i = 0; i < numConvolvers; ++i) {
-    _convolvers[i] = new FFTConvolver();
+    _convolvers[i] = new fftconvolver::FFTConvolver();
   }
 
   // Create worker threads
   _threads.reserve(numThreads);
   for (size_t i = 0; i < numThreads; i++) {
+    _threads.emplace_back([this]() {
 #ifndef COMPILE_FOR_OSX
-    pthread_setname_np(pthread_self(), "convolver");
+      pthread_setname_np(pthread_self(), "convolver");
 #endif
-    _threads.emplace_back([this]() { workerThread(); });
+      workerThread();
+    });
   }
 
   return true;
@@ -85,8 +87,8 @@ bool ConvolverThreadPool::init(size_t numThreads, size_t numConvolvers) {
 // Mutex to protect FFTW plan creation (required)
 std::mutex fftwMutex;
 
-bool ConvolverThreadPool::initConvolver(size_t convolverId, size_t blockSize, const Sample *ir,
-                                        size_t irLen) {
+bool ConvolverThreadPool::initConvolver(size_t convolverId, size_t blockSize,
+                                        const fftconvolver::Sample *ir, size_t irLen) {
   if (convolverId >= _convolvers.size()) {
     return false;
   }
@@ -97,7 +99,8 @@ bool ConvolverThreadPool::initConvolver(size_t convolverId, size_t blockSize, co
   return _convolvers[convolverId]->init(blockSize, ir, irLen);
 }
 
-bool ConvolverThreadPool::initAllConvolvers(size_t blockSize, const Sample *ir, size_t irLen) {
+bool ConvolverThreadPool::initAllConvolvers(size_t blockSize, const fftconvolver::Sample *ir,
+                                            size_t irLen) {
   // Make sure no tasks are running
   waitForAll();
 
@@ -110,8 +113,8 @@ bool ConvolverThreadPool::initAllConvolvers(size_t blockSize, const Sample *ir, 
   return true;
 }
 
-void ConvolverThreadPool::processAsync(size_t convolverId, const Sample *input, Sample *output,
-                                       size_t len) {
+void ConvolverThreadPool::processAsync(size_t convolverId, const fftconvolver::Sample *input,
+                                       fftconvolver::Sample *output, size_t len) {
   assert(convolverId < _convolvers.size());
 
   {
@@ -138,6 +141,7 @@ void ConvolverThreadPool::clearState(size_t convolverId) {
   // Do the replacement assertion check first, and then wait for all tasks to stop
   if (convolverId < _convolvers.size()) {
     waitForAll();
+    _convolvers[convolverId]->clearState();
   } else {
     debug(1,
           "assert(convolverId < _convolvers.size()) failed, with convolverId: %zu and "

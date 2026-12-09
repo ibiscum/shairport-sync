@@ -74,11 +74,13 @@ int convolver_init(const char *filename, unsigned char channel_count, double max
         if (abuffer != NULL) {
           size_t l = sf_readf_float(file, buffer, size);
           if (l != 0) {
+            int init_ok = 1;
             unsigned int cc;
             if (info.channels == 1) {
               for (cc = 0; cc < channel_count; cc++) {
-                if (!pool.initConvolver(cc, block_size, buffer, size)) {
+                if (!pool.initConvolver(cc, block_size, buffer, l)) {
                   debug(1, "new convolver failed to initialize convolver %u ", cc);
+                  init_ok = 0;
                 }
               }
             } else if (info.channels == channel_count) {
@@ -86,15 +88,21 @@ int convolver_init(const char *filename, unsigned char channel_count, double max
               // float abuffer[size];
               for (cc = 0; cc < channel_count; cc++) {
                 unsigned int i;
-                for (i = 0; i < size; ++i) {
+                for (i = 0; i < l; ++i) {
                   abuffer[i] = buffer[channel_count * i + cc];
                 }
-                if (!pool.initConvolver(cc, block_size, abuffer, size)) {
+                if (!pool.initConvolver(cc, block_size, abuffer, l)) {
                   debug(1, "new convolver failed to initialize convolver %u ", cc);
+                  init_ok = 0;
                 }
               }
+            } else {
+              warn("convolution impulse response filter \"%s\" has %d channel%s, but %u are "
+                   "required.",
+                   filename, info.channels, info.channels == 1 ? "" : "s", channel_count);
+              init_ok = 0;
             }
-            success = 1;
+            success = init_ok;
           }
           debug(2,
                 "convolution impulse response filter initialized from \"%s\" with %d channel%s and "
@@ -123,6 +131,8 @@ void convolver_process(unsigned int channel, float *data, int length) {
 }
 
 void convolver_wait_for_all() { pool.waitForAll(); }
+
+void convolver_reset() { pool.clearAllStates(); }
 
 void convolver_clear_state() { pool.clearAllStates(); }
 

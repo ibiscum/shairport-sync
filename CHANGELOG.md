@@ -29,6 +29,26 @@
   - Replaced multi-character metadata codes with `METADATA_FOURCC(...)` in metadata dispatch to avoid `-Wmultichar` warnings and keep FourCC matching portable.
 - `tests/test_audiofft_regression.cpp`
   - Added the missing AudioFFT regression harness source used by `make check`, covering `ComplexSize`, init reuse, and FFT/IFFT round-trip checks.
+- `FFTConvolver/AudioFFT.cpp`
+  - Fixed power-of-two validation so zero is rejected (`IsPowerOf2(0)` no longer passes).
+- `FFTConvolver/AudioFFT.h`
+  - Replaced a reserved header-guard identifier with a non-reserved one (`AUDIOFFT_H`).
+- `FFTConvolver/convolver.cpp`
+  - Fixed convolution IR initialization to use the actual number of frames read from file.
+  - Fixed `convolver_init` to fail on unsupported IR channel layouts instead of returning success.
+  - Added a real `convolver_reset()` implementation mapped to pool state clearing.
+- `FFTConvolver/ConvolverThreadPool.cpp`
+  - Fixed `clearState(convolverId)` to actually clear the selected convolver state.
+  - Fixed worker thread naming so each created worker thread sets its own name.
+- `FFTConvolver/ConvolverThreadPool.h`
+  - Removed public-header namespace leakage by replacing header-level `using` declarations with fully-qualified `fftconvolver::` types.
+- `FFTConvolver/FFTConvolver.cpp`
+  - Added null-input validation in `FFTConvolver::init` for non-zero IR lengths.
+  - Replaced float-based segment-count math with integer-ceiling division to avoid precision loss on large IR lengths.
+- `FFTConvolver/FFTConvolver.h`
+  - Replaced a reserved header-guard identifier with a non-reserved one (`FFTCONVOLVER_FFTCONVOLVER_H`).
+- `FFTConvolver/Utilities.h`
+  - Replaced a reserved header-guard identifier with a non-reserved one (`FFTCONVOLVER_UTILITIES_H`).
 
 ### Documentation
 - Corrected multiple inconsistencies and stale references across flow and setup documentation:
@@ -68,3 +88,5 @@
 ### Validation
 - Rebuilt and ran TinySVCmDNS labels regression tests after code fixes:
   - `tests/test_tinysvcmdns_labels_regression.c` (3/3 tests passed).
+- Re-ran focused FFT regression test after FFT/Convolver fixes:
+  - `tests/test_audiofft_regression` (passed).
