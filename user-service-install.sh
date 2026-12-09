@@ -3,7 +3,6 @@
 # user-service-installer.sh - Installs a user-level systemd service for shairport-sync
 
 SERVICE_NAME="shairport-sync.service"
-SERVICE_SOURCE="./scripts/shairport-sync.user.service"
 USER_SYSTEMD_DIR="$HOME/.config/systemd/user"
 SERVICE_DEST="$USER_SYSTEMD_DIR/$SERVICE_NAME"
 APP_NAME="shairport-sync"
@@ -97,12 +96,26 @@ if systemctl --user is-enabled "$APP_NAME" >/dev/null 2>&1; then
 fi
 
 # Check if the application is already running
-if pgrep -f "$APP_NAME" >/dev/null 2>&1; then
+if pgrep -x "$APP_NAME" >/dev/null 2>&1; then
     echo "[FAIL] $APP_DISPLAY_NAME is already running." >&2
     echo "  [ADVICE] Please stop $APP_NAME before proceeding." >&2
     exit 1
 else
     echo "[OK] $APP_DISPLAY_NAME is not running."
+fi
+
+# Check that the application binary is available and runnable
+if ! command -v "$APP_NAME" >/dev/null 2>&1; then
+    echo "[FAIL] $APP_DISPLAY_NAME executable ($APP_NAME) was not found in PATH." >&2
+    echo "  [ADVICE] Please install $APP_DISPLAY_NAME and ensure '$APP_NAME' is available before proceeding." >&2
+    exit 1
+fi
+
+SHAIRPORT_VERSION_INFO=$("$APP_NAME" -V 2>&1)
+if [ $? -ne 0 ]; then
+    echo "[FAIL] Unable to execute '$APP_NAME -V'." >&2
+    echo "  [ADVICE] Please ensure $APP_DISPLAY_NAME is installed and runnable by user \"$(whoami)\" before proceeding." >&2
+    exit 1
 fi
 
 # Detect PipeWire or PulseAudio (prefer PipeWire)
@@ -138,7 +151,7 @@ detect_pulseaudio() {
 # Check whether shairport-sync was built with support for a given backend
 # Usage: built_with_support <backend>   e.g. built_with_support pipewire
 built_with_support() {
-    shairport-sync -V 2>&1 | grep -qi "$1"
+    printf '%s\n' "$SHAIRPORT_VERSION_INFO" | grep -qi "$1"
 }
 
 if detect_pipewire; then
@@ -246,14 +259,15 @@ fi
 # Reload systemd
 if [ "$DRY_RUN" -eq 0 ]; then
     echo "Reloading systemd user daemon..."
-    systemctl --user daemon-reexec
-    systemctl --user daemon-reload
-    if [ $? -eq 0 ]; then
-        echo "[OK] The systemd user daemon was reloaded."
-    else
+    if ! systemctl --user daemon-reexec; then
+        echo "[FAIL] Failed to reexec systemd user daemon." >&2
+        exit 1
+    fi
+    if ! systemctl --user daemon-reload; then
         echo "[FAIL] Failed to reload systemd user daemon." >&2
         exit 1
     fi
+    echo "[OK] The systemd user daemon was reloaded."
 fi
 
 # Enable service

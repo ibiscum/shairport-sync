@@ -124,6 +124,25 @@
 - `pair_ap/evrtsp/log.h`
   - Replaced the reserved include guard with a non-reserved macro name.
   - Added `extern "C"` guards for C++ compatibility of exported logging declarations.
+- `xml_plist_codegen.sh`
+  - Added strict argument and tool validation, fail-fast behavior, and robust path quoting.
+  - Switched to safer command substitution and sanitized generated C symbol/guard names for non-identifier filename characters.
+  - Removed pipeline dependency between `plistutil` and `xxd` by using a temporary file with guaranteed cleanup.
+- `verify-gitversion`
+  - Hardened `printf` usage to avoid format-string interpretation from git-describe output.
+  - Switched legacy backtick command substitutions to `$(...)` and removed a useless `cat` pipeline.
+  - Corrected embedded Makefile usage comments to reference `verify-gitversion`.
+- `Makefile.am`, `Makefile.in`, `Makefile`
+  - Updated `gitversion-check` to invoke `verify-gitversion` via `sh`, matching the script present in the workspace.
+- `user-service-install.sh`
+  - Fixed daemon reload handling to fail fast if `systemctl --user daemon-reexec` fails.
+  - Tightened running-process detection from broad command-line matching to exact process-name matching.
+  - Added explicit `shairport-sync` availability/runnability checks before backend-capability detection.
+  - Removed an unused service-template path variable to avoid stale/confusing script intent.
+- `ap2_buffered_audio_processor.c`
+  - Fixed uninitialized packet-length handling by validating the length-prefix read before byte-order conversion and downstream use.
+  - Made buffered-audio mutex initialization fail fast instead of continuing with an invalid synchronization primitive.
+  - Corrected pthread initialization error reporting to use returned pthread status codes instead of `errno`.
 - `.vscode/c_cpp_properties.json`
   - Added explicit GCC IntelliSense configuration and system include paths (including Event2/aarch64) plus required defines so editor include resolution works for `pair_ap` sources such as `server-example.c`.
 - `tests/test_pair_api_regression.c`, `tests/Makefile.am`

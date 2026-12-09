@@ -133,17 +133,22 @@ void *rtp_buffered_audio_processor(void *arg) {
   memset(buffered_audio, 0, sizeof(buffered_tcp_desc));
   pthread_cleanup_push(malloc_cleanup, &buffered_audio);
 
-  if (pthread_mutex_init(&buffered_audio->mutex, NULL))
-    debug(1, "Connection %d: error %d initialising buffered_audio mutex.", conn->connection_number,
-          errno);
+  int pthread_status = pthread_mutex_init(&buffered_audio->mutex, NULL);
+  if (pthread_status != 0)
+    die("Connection %d: error %d initialising buffered_audio mutex.", conn->connection_number,
+        pthread_status);
   pthread_cleanup_push(mutex_cleanup, &buffered_audio->mutex);
 
-  if (pthread_cond_init(&buffered_audio->not_empty_cv, NULL))
-    die("Connection %d: error %d initialising not_empty cv.", conn->connection_number, errno);
+  pthread_status = pthread_cond_init(&buffered_audio->not_empty_cv, NULL);
+  if (pthread_status != 0)
+    die("Connection %d: error %d initialising not_empty cv.", conn->connection_number,
+        pthread_status);
   pthread_cleanup_push(cv_cleanup, &buffered_audio->not_empty_cv);
 
-  if (pthread_cond_init(&buffered_audio->not_full_cv, NULL))
-    die("Connection %d: error %d initialising not_full cv.", conn->connection_number, errno);
+  pthread_status = pthread_cond_init(&buffered_audio->not_full_cv, NULL);
+  if (pthread_status != 0)
+    die("Connection %d: error %d initialising not_full cv.", conn->connection_number,
+        pthread_status);
   pthread_cleanup_push(cv_cleanup, &buffered_audio->not_full_cv);
 
   // initialise the buffer data structure
@@ -253,19 +258,27 @@ void *rtp_buffered_audio_processor(void *arg) {
 
     if (new_audio_block_needed != 0) {
       // a block is preceded by its length in a uint16_t
-      uint16_t data_len;
+      uint16_t data_len = 0;
       size_t packet_bytes_to_read = 0;
       // here we read from the buffer that our thread has been reading
 
       // debug(1,"read a block");
-      size_t bytes_remaining_in_buffer;
+      size_t bytes_remaining_in_buffer = 0;
       nread =
           read_sized_block(buffered_audio, &data_len, sizeof(data_len), &bytes_remaining_in_buffer);
-      data_len = ntohs(data_len);
+      if (nread == (ssize_t)sizeof(data_len)) {
+        data_len = ntohs(data_len);
+      } else if (nread > 0) {
+        debug(1, "Connection %d: short read of AP2 buffered packet length: %zd bytes.",
+              conn->connection_number, nread);
+        errno = EPROTO;
+        nread = -1;
+      }
 
       // diagnostic
-      if ((conn->ap2_audio_buffer_minimum_size < 0) ||
-          (bytes_remaining_in_buffer < (size_t)conn->ap2_audio_buffer_minimum_size))
+      if ((nread > 0) && ((conn->ap2_audio_buffer_minimum_size < 0) ||
+                          (bytes_remaining_in_buffer <
+                           (size_t)conn->ap2_audio_buffer_minimum_size)))
         conn->ap2_audio_buffer_minimum_size = bytes_remaining_in_buffer;
 
       if (nread > 0) {
@@ -287,8 +300,9 @@ void *rtp_buffered_audio_processor(void *arg) {
         // debug(1,"block read");
 
         // diagnostic
-        if ((conn->ap2_audio_buffer_minimum_size < 0) ||
-            (bytes_remaining_in_buffer < (size_t)conn->ap2_audio_buffer_minimum_size))
+        if ((nread > 0) && ((conn->ap2_audio_buffer_minimum_size < 0) ||
+                            (bytes_remaining_in_buffer <
+                             (size_t)conn->ap2_audio_buffer_minimum_size)))
           conn->ap2_audio_buffer_minimum_size = bytes_remaining_in_buffer;
         // debug(1, "buffered audio packet of size %u received.", nread);
 

@@ -90,7 +90,7 @@ if USE_GIT_VERSION
 ## Check if the git version information has changed and rebuild gitversion.h if so
 .PHONY: gitversion-check
 gitversion-check: 
-	$(top_srcdir)/verify-gitversion
+	sh $(top_srcdir)/verify-gitversion
 
 BUILT_SOURCES += gitversion-check
 CLEANFILES += gitversion-stamp gitversion.h
