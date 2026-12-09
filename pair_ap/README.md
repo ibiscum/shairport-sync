@@ -8,7 +8,7 @@ Credit goes to @funtax and @ViktoriiaKh for doing some of the heavy lifting.
 
 ## Requirements
 - libsodium
-- libgcrypt or libopenssl
+- libgcrypt or OpenSSL
 - libplist (only for Apple TV device verification)
 
 To build the example client and server you also need libevent2. If the
@@ -25,8 +25,8 @@ and can make requests for pairing. After it is paired it can also add other
 "third-party" pairings to the device, it can remove pairings and it can ask for
 a list of pairings.
 
-Other parties, e.g. the Music app or just iOS as an Airplay sender, can also
-pair with devices/accesssories in a similar manner, but they are not full-
+Other parties, e.g. the Music app or just iOS as an AirPlay sender, can also
+pair with devices/accessories in a similar manner, but they are not full-
 fledged Homekit controllers and thus don't make requests for adding, removing
 or listing pairings.
 
@@ -43,7 +43,7 @@ pairing, which is (probably?) an encoded code.
 After obtaining the code, the client initiates a three step `/pair-setup`
 sequence, which results in both peers registering each other's ID and public
 key. Henceforth, a pairing is verified with the two step `/pair-verify`, where
-the parties check eachothers identify. Saving the peer's ID + public key isn't
+the parties check each other's identity. Saving the peer's ID + public key isn't
 strictly necessary if client or server doesn't care about verifying the peer,
 i.e. that `/pair-setup` has actually been completed.
 
@@ -60,7 +60,7 @@ The controller can still use `/pair-add` etc. towards such devices.
 
 ## "fruit" pairing
 Like normal Homekit pairing, this consists of first requesting a code with
-`/pair-pin-start`, then a three-step `/pair-setup` and finally a two-step
+`/pair-pin-start`, then a three-step `/pair-setup-pin` and finally a two-step
 `/pair-verify`. After that the communication is encrypted with the resulting
 shared secret.
 

@@ -43,8 +43,21 @@
 
 #include <sodium.h>
 
+#if !defined(CONFIG_GCRYPT) && !defined(CONFIG_OPENSSL)
+#if defined(HAVE_CONFIG_H)
+#include "config.h"
+#elif defined(__has_include)
+#if __has_include("config.h")
+#include "config.h"
+#endif
+#endif
+#endif
 #include "pair-internal.h"
 #include "pair-tlv.h"
+
+#ifndef SHA512_DIGEST_LENGTH
+#define SHA512_DIGEST_LENGTH 64
+#endif
 
 
 /* ----------------------------- DEFINES ETC ------------------------------- */
@@ -541,7 +554,7 @@ srp_user_process_challenge(struct SRPUser *usr, const unsigned char *bytes_s, in
 static void
 srp_user_verify_session(struct SRPUser *usr, const unsigned char *bytes_HAMK)
 {
-  if (memcmp(usr->H_AMK, bytes_HAMK, hash_length(usr->alg)) == 0)
+  if (sodium_memcmp(usr->H_AMK, bytes_HAMK, hash_length(usr->alg)) == 0)
     usr->authenticated = 1;
 }
 
@@ -798,7 +811,7 @@ srp_verifier_new(enum hash_alg alg, SRP_NGType ng_type, const char *username,
 static void
 srp_verifier_verify_session(struct SRPVerifier *ver, const unsigned char *user_M, const unsigned char **bytes_HAMK)
 {
-  if (memcmp(ver->M, user_M, hash_length(ver->alg)) == 0)
+  if (sodium_memcmp(ver->M, user_M, hash_length(ver->alg)) == 0)
     {
       ver->authenticated = 1;
       *bytes_HAMK = ver->H_AMK;
@@ -3072,6 +3085,11 @@ decrypt(uint8_t **plaintext, size_t *plaintext_len, const uint8_t *ciphertext, s
   // This will allocate more than we need. Since we don't know the number of
   // blocks in the ciphertext yet we can't calculate the exact required length.
   *plaintext = malloc(ciphertext_len);
+  if (!*plaintext)
+    {
+      cctx->errmsg = "Could not allocate decrypted response";
+      return -1;
+    }
 
   cctx->decryption_counter_prev = cctx->decryption_counter;
 

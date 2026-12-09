@@ -1,0 +1,242 @@
+# Changelog
+
+## Unreleased
+
+### Release
+- Friendly-fork release version set to `5.6.4+ibiscum.1` (SemVer build metadata style).
+
+### Fixed
+- `mdns/mdns_avahi.c`, `mdns/mdns_services.c`
+  - Fixed Avahi startup advertisement failures (`avahi_entry_group_commit -52` / `AVAHI_ERR_IS_EMPTY`) by always registering the RAOP service entry (and AirPlay 2 entry when AP2 mode is active), even before TXT lists are populated.
+  - Restored legacy backend TXT update propagation by emitting `mdns_update(...)` from `mdns_update_service_records(...)` using generated `_raop._tcp` / `_airplay._tcp` TXT arrays.
+- `tests/test_mdns_avahi_regression.c`
+  - Added regression coverage asserting that `mdns_register(..., NULL, NULL)` still publishes both service entries in AirPlay 2 mode.
+- `mdns/mdns_avahi.c`
+  - Fixed Avahi registration to handle `NULL`/empty TXT-record arrays safely instead of passing them to `avahi_string_list_new_from_array`, which could abort with `Assertion 'array' failed`.
+- `tests/test_mdns_avahi_regression.c`
+  - Added regression coverage for Avahi registration with `NULL` primary and secondary TXT arrays.
+- `pair_ap/pair.c`, `pair_ap/pair-internal.h`
+  - Replaced deprecated OpenSSL SHA streaming calls with EVP digest contexts, freeing each context after finalisation and failing explicitly on EVP errors rather than using invalid pairing hashes.
+  - Added digest regression coverage for all five SHA algorithms, empty input, split updates, and context reuse. Bumped the patch version to 5.6.4.
+- `ChangeLog`
+  - Added an Automake-compatibility `ChangeLog` placeholder file so GNU-strict autotools regeneration succeeds (`missing automake-1.17 --gnu` no longer fails on a missing required file).
+- `rtsp.c`
+  - Removed an accidentally duplicated `handle_announce` parsing block that left the function structurally inconsistent after merge integration, which in turn triggered spurious `-Wunused-function` warnings for `handle_announce` and `rtsp_listen_loop`.
+  - Updated `mdns_register` call site to the current signature (`mdns_register(NULL, NULL)`).
+- `mdns/mdns.c`
+  - Repaired merge-damaged `mdns_register` implementation by removing the duplicate conflicting function body and restoring a single `mdns_register(char **, char **)` flow.
+  - Restored AP1 service-name construction and backend selection/register fallback logic, fixing undeclared-symbol and conflicting-signature build errors in `mdns_register`.
+- `mdns/mdns_avahi.c`
+  - Restored the merge-damaged Avahi backend implementation to the working register/update/unregister flow used by this branch, fixing broken function boundaries, missing state declarations, and invalid backend field wiring.
+  - Removed compile failures in the Avahi regression build path (`test_mdns_avahi_regression`) caused by mixed/partial old-vs-new backend code.
+- `mdns/mdns.h`
+  - Restored `MDNS_RECORD_WITHOUT_METADATA` and `MDNS_RECORD_WITH_METADATA` macro definitions used by legacy backend/test contract compilation paths, fixing `test_mdns_header_api_contract` build failures.
+- `mdns/mdns_metadata.c`
+  - Restored the metadata backend to the branch-compatible `mdns_register/mdns_update/mdns_unregister` interface, fixing compile failures from mixed backend API shapes (`mdns_start/mdns_publish/mdns_unpublish` vs current header contract).
+- `ap2_event_receiver.h`
+  - Added the missing public declaration for `ap2_event_port_post_command_stream(...)`, fixing implicit-declaration/conflicting-type build failures in AP2 code paths.
+- `mdns/mdns.c`
+  - Removed an unnecessary `<memory.h>` include.
+  - Clarified `mdns_init()` as an intentional no-op.
+  - Added defensive null checks for backend `mdns_register`/`mdns_unregister` function pointers with explicit warnings/debug logging.
+- `mdns/mdns.h`
+  - Replaced reserved include-guard naming with a non-reserved guard macro (`MDNS_H`).
+  - Updated stale backend interface documentation comments to match the current `mdns_register/mdns_update/mdns_unregister` API shape.
+- `tests/test_tinysvcmdns_harness.h`
+  - Reused the shared debug definitions to avoid macro redefinition warnings in test builds.
+- `mdns/tinysvcmdns/tinysvcmdns.c`
+  - Fixed `rr_set_nsec` assertion to compare (`==`) instead of assigning (`=`).
+  - Fixed `dup_label` length guard to allow valid maximum DNS-label payload size (63 bytes plus length octet).
+- `alac.c`
+  - Fixed host endianness detection so existing big-endian byte-swap paths are selected correctly when needed.
+  - Fixed an allocation failure diagnostic typo (`alac_cxreate` → `alac_create`).
+- `ap2_buffered_audio_processor.c`
+  - Corrected AP2 AAC comment/log wording inconsistencies (`Specifc` typo and ambiguous packet-length error text).
+- `ap2_event_receiver.c`
+  - Fixed RTSP response validation minimum length check before reading status delimiter.
+  - Corrected event-receiver exit log wording to refer to the event-receiver thread (not RTP).
+  - Fixed disconnect-metadata guard to test for a non-empty client IP string instead of impossible pointer nullability on a fixed-size array.
+- `audio_alsa.c`
+  - Fixed `alsa.use_mmap_if_available` invalid-value warning/fallback wording so it reports the actual retained setting.
+  - Aligned three ALSA float-setting validation warnings with implemented acceptance of `0.0`
+    (`>= 0`).
+- `rtp.c`
+  - Wired local-to-remote timing jitter tracking into periodic debug stats and added accumulator overflow protection in the AP1 timing receiver.
+- `activity_monitor.c`
+  - Replaced multi-character metadata codes with `METADATA_FOURCC(...)` for portable FourCC construction and cleaner warning-free builds.
+- `mqtt.c`
+  - Replaced multi-character metadata codes with `METADATA_FOURCC(...)` in metadata dispatch to avoid `-Wmultichar` warnings and keep FourCC matching portable.
+- `tests/test_audiofft_regression.cpp`
+  - Added the missing AudioFFT regression harness source used by `make check`, covering `ComplexSize`, init reuse, and FFT/IFFT round-trip checks.
+- `FFTConvolver/AudioFFT.cpp`
+  - Fixed power-of-two validation so zero is rejected (`IsPowerOf2(0)` no longer passes).
+- `FFTConvolver/AudioFFT.h`
+  - Replaced a reserved header-guard identifier with a non-reserved one (`AUDIOFFT_H`).
+- `FFTConvolver/convolver.cpp`
+  - Fixed convolution IR initialization to use the actual number of frames read from file.
+  - Fixed `convolver_init` to fail on unsupported IR channel layouts instead of returning success.
+  - Added a real `convolver_reset()` implementation mapped to pool state clearing.
+- `FFTConvolver/ConvolverThreadPool.cpp`
+  - Fixed `clearState(convolverId)` to actually clear the selected convolver state.
+  - Fixed worker thread naming so each created worker thread sets its own name.
+- `FFTConvolver/ConvolverThreadPool.h`
+  - Removed public-header namespace leakage by replacing header-level `using` declarations with fully-qualified `fftconvolver::` types.
+- `FFTConvolver/FFTConvolver.cpp`
+  - Added null-input validation in `FFTConvolver::init` for non-zero IR lengths.
+  - Replaced float-based segment-count math with integer-ceiling division to avoid precision loss on large IR lengths.
+- `FFTConvolver/FFTConvolver.h`
+  - Replaced a reserved header-guard identifier with a non-reserved one (`FFTCONVOLVER_FFTCONVOLVER_H`).
+- `FFTConvolver/Utilities.h`
+  - Replaced a reserved header-guard identifier with a non-reserved one (`FFTCONVOLVER_UTILITIES_H`).
+- `mdns/mdns_avahi.c`
+  - Fixed TXT record updates so passing an empty TXT array now actively clears advertised TXT records instead of leaving stale records published.
+- `mdns/mdns_tinysvcmdns.c`
+  - Fixed local header include path to `tinysvcmdns/tinysvcmdns.h` so TinySvcMDNS builds resolve correctly.
+- `tests/test_mdns_minimal.c`, `tests/test_mdns_minimal_stubs.c`
+  - Fixed fallback-backend expectations and added TinySvcMDNS/external backend stubs so the minimal mDNS harness builds and links correctly across Linux backend combinations.
+  - Updated fallback-path assertions to account for builds where Avahi is not compiled in, avoiding false negatives in TinySvcMDNS-focused configurations.
+  - Scoped Avahi-specific lifecycle/update/monitor tests behind `CONFIG_AVAHI` so the minimal suite no longer aborts in non-Avahi Linux configurations.
+  - Corrected external-mDNS fallback expectations to select `external-dns-sd` after forced Avahi-registration failure, with matching dns monitor/unregister assertions.
+- `tests/test_rtp_minimal.c`
+  - Guarded AirPlay 2 session-key test coverage behind `CONFIG_AIRPLAY_2` so `make check` builds cleanly when AP2 fields are not present in `rtsp_conn_info`.
+  - Guarded AP2-only decipher helper tests behind `CONFIG_AIRPLAY_2` and added a non-AP2 placeholder test to keep the suite valid when AP2 code paths are excluded.
+- `tests/test_audio_bitrate.c`
+  - Wrapped bitrate-metadata regression coverage in `CONFIG_METADATA` with a minimal fallback test so `make check` compiles and runs in non-metadata builds.
+- `tests/test_audio_bitrate_stubs.c`
+  - Removed metadata-only designated initialization from the global config stub so non-metadata builds compile cleanly in the top-level check stage.
+  - Restored default bitrate interval initialization under `CONFIG_METADATA` so metadata-enabled bitrate regression expectations remain unchanged.
+- `metadata/audio_bitrate.h`, `metadata/audio_bitrate.c`
+  - Included bitrate meter struct definitions in the public header and added non-metadata no-op implementations so top-level test builds succeed when metadata fields are compiled out.
+  - Fixed a missing function-closing brace in the metadata-enabled `report_player_counters` path that broke normal `make` builds.
+- `dbus/mpris-service.c`
+  - Restored missing MPRIS service globals and DACP command declaration usage needed by the volume handler and bus-name setup during normal builds.
+- `audio_pw.c`
+  - Fixed a broken brace block in `deinit()` that caused top-level parse errors in PipeWire builds.
+  - Corrected the `audio_size` allocation error format specifier to `%zu` for `size_t`.
+- `FFTConvolver/AudioFFT.cpp`
+  - Allowed `AudioFFT::init(0)` as a valid reset/deallocation path while still asserting power-of-two sizes for non-zero FFT lengths.
+- `pair_ap/pair_fruit.c`
+  - Initialized the client ephemeral Curve25519 private key before use in verify step 1.
+  - Persisted verify-step shared secret into context so exported pairing results return the actual negotiated secret.
+  - Added response-2 sanity/error checks and corrected a mislabeled verify response error message.
+  - Added a fallback definition for `SHA512_DIGEST_LENGTH` to avoid undefined-identifier build/config analysis failures when backend headers do not expose the macro.
+  - Expanded conditional `config.h` inclusion fallback (including `__has_include`) so `bnum` and related crypto types resolve in editor/analysis contexts while avoiding conflicts when a backend macro is already provided by build flags.
+- `pair_ap/pair_homekit.c`
+  - Switched SRP proof/authenticator comparisons to `sodium_memcmp` for constant-time verification behavior.
+  - Added missing allocation failure handling in payload decrypt path to avoid null-pointer use on OOM.
+  - Added conditional `config.h` fallback inclusion (including `__has_include`) so `bnum` and crypto backend types resolve in editor/analysis contexts when backend macros are otherwise unset.
+  - Added a local fallback definition for `SHA512_DIGEST_LENGTH` to prevent undefined-identifier analysis/build issues when backend headers do not expose the macro.
+- `pair_ap/pair-internal.h`
+  - Added an include guard to prevent duplicate-definition issues from repeated inclusion.
+  - Added conditional `config.h` fallback inclusion (including `__has_include`) so backend macros resolve when unset in editor/analysis contexts.
+  - Hardened OpenSSL bignum helpers to abort safely if `BN_CTX_new()` fails instead of dereferencing a null context.
+- `pair_ap/pair-tlv.c`
+  - Added null-input guards for public TLV helpers to avoid null-pointer dereferences on invalid caller input.
+  - Hardened TLV parse bounds checks to validate chunk payload lengths before allocation/copy when parsing chunked values.
+  - Made parsing transactional so malformed input does not append partial results to the destination list on failure.
+- `pair_ap/pair-tlv.h`
+  - Replaced reserved include-guard naming with a non-reserved guard macro.
+  - Added `<stddef.h>` so `size_t` is defined by the header itself.
+  - Renamed the internal struct tag to a non-reserved identifier.
+- `pair_ap/pair.c`
+  - Fixed setup/verify wrapper success handling for terminal states that consume input but intentionally produce no outbound message.
+  - Added pair-type bounds validation across public API entry points to reject invalid enum values safely.
+  - Added explicit OOM guards in hash/bignum helper buffer allocations to avoid null-pointer dereferences.
+- `pair_ap/server-example.c`
+  - Added missing `<netdb.h>` include so `struct addrinfo` and `getaddrinfo` APIs are declared.
+  - Defined `_POSIX_C_SOURCE=200809L` in the example source so POSIX networking declarations are visible in strict C analysis/compile modes.
+  - Updated cipher-context creation to supply the required dynamic salt suffix argument.
+  - Fixed RTSP parser index-boundary handling to avoid out-of-bounds access when parsing short/incomplete lines.
+  - Made encrypted-read processing fail fast on decryption errors instead of continuing with invalid data.
+  - Fixed connection cleanup to release verify contexts and avoid per-connection verify-context leaks.
+  - Added missing allocation checks in pairing-add and accepted-connection setup paths, with safe cleanup on failure.
+- `pair_ap/client-example.c`
+  - Updated cipher-context creation to supply the required dynamic salt suffix argument.
+- `pair_ap/evrtsp/evrtsp.h`, `pair_ap/evrtsp/rtsp.c`
+  - Replaced the reserved `evrtsp.h` include guard with a non-reserved macro name.
+  - Switched Windows guard usage in `evrtsp.h` to `_WIN32`.
+  - Updated public peer/local-port API parameters from non-standard `u_short *` to `uint16_t *`.
+- `pair_ap/evrtsp/rtsp-internal.h`, `pair_ap/evrtsp/rtsp.c`
+  - Replaced the reserved internal-header include guard with a non-reserved macro name.
+  - Updated internal port fields/prototypes from non-standard `u_short` to `uint16_t`.
+  - Aligned parse-function prototypes to return `enum message_read_status`, matching their implementations.
+- `pair_ap/evrtsp/log.h`
+  - Replaced the reserved include guard with a non-reserved macro name.
+  - Added `extern "C"` guards for C++ compatibility of exported logging declarations.
+- `xml_plist_codegen.sh`
+  - Added strict argument and tool validation, fail-fast behavior, and robust path quoting.
+  - Switched to safer command substitution and sanitized generated C symbol/guard names for non-identifier filename characters.
+  - Removed pipeline dependency between `plistutil` and `xxd` by using a temporary file with guaranteed cleanup.
+- `verify-gitversion`
+  - Hardened `printf` usage to avoid format-string interpretation from git-describe output.
+  - Switched legacy backtick command substitutions to `$(...)` and removed a useless `cat` pipeline.
+  - Corrected embedded Makefile usage comments to reference `verify-gitversion`.
+- `Makefile.am`, `Makefile.in`, `Makefile`
+  - Updated `gitversion-check` to invoke `verify-gitversion` via `sh`, matching the script present in the workspace.
+- `user-service-install.sh`
+  - Fixed daemon reload handling to fail fast if `systemctl --user daemon-reexec` fails.
+  - Tightened running-process detection from broad command-line matching to exact process-name matching.
+  - Added explicit `shairport-sync` availability/runnability checks before backend-capability detection.
+  - Removed an unused service-template path variable to avoid stale/confusing script intent.
+- `ap2_buffered_audio_processor.c`
+  - Fixed uninitialized packet-length handling by validating the length-prefix read before byte-order conversion and downstream use.
+  - Made buffered-audio mutex initialization fail fast instead of continuing with an invalid synchronization primitive.
+  - Corrected pthread initialization error reporting to use returned pthread status codes instead of `errno`.
+- `.vscode/c_cpp_properties.json`
+  - Added explicit GCC IntelliSense configuration and system include paths (including Event2/aarch64) plus required defines so editor include resolution works for `pair_ap` sources such as `server-example.c`.
+- `tests/test_pair_api_regression.c`, `tests/Makefile.am`
+  - Added regression coverage for setup/verify wrapper state handling and invalid pair-type rejection in public API entry points.
+- `tests/test_pair_tlv_regression.c`, `tests/Makefile.am`
+  - Added regression coverage for malformed chunk truncation, parse rollback behavior on error, and null-input guard paths.
+
+### Documentation
+- Corrected multiple inconsistencies and stale references across flow and setup documentation:
+  - `docs/Activity-Monitor-Flow.md`
+  - `docs/ALSA-Audio-Backend-Flow.md`
+  - `docs/Common-Utilities-Flow.md`
+  - `docs/D-Bus.md`
+  - `docs/D-Bus-Service-Flow.md`
+  - `docs/Pipe-Audio-Backend-Flow.md`
+  - `docs/PipeWire-Audio-Backend-Flow.md`
+  - `docs/Player-Flow.md`
+  - `docs/RTP-Flow.md`
+  - `docs/Shairport-Configuration-Precedence.md`
+  - `docs/Shairport-Main-Flow.md`
+  - `docs/README.md`
+  - `ADDINGTOHOME.md`
+- Added `docs/Friendly-Fork.md` runbook documenting reusable friendly-fork setup:
+  upstream fetch-only safety, push-blocking safeguards, downstream version suffix policy,
+  and clear version bump rules for upstream syncs vs downstream-only releases.
+- `README.md`
+  - Added a friendly-fork semantic versioning policy documenting downstream suffix format and clear increment rules for upstream syncs vs downstream-only releases.
+  - `AIRPLAY2.md`
+  - `BUILD.md`
+  - `CARINSTALL.md`
+  - `METADATACODES.md`
+  - `MQTT.md`
+  - `OPENBSD.md`
+  - `README.md`
+  - `TROUBLESHOOTING.md`
+  - `docs/Advanced-Topics/Events.md`
+  - `docs/Advanced-Topics/GetTheBest.md`
+  - `docs/Advanced-Topics/InitialConfiguration.md`
+  - `docs/Advanced-Topics/README.md`
+  - `docs/Advanced-Topics/RunningMultipleInstances.md`
+  - `docs/Advanced-Topics/Statistics.md`
+  - `docs/Advanced-Topics/SystemdSystemService.md`
+  - `docs/Advanced-Topics/ConfigurationCombinations.md`
+  - `pair_ap/README.md`
+- Updates include:
+  - corrected outdated function/line anchors and broken links,
+  - aligned backend/API descriptions with current implementation details,
+  - corrected contradictory wording and step labels in setup guides.
+  - added Linux-only `./configure` command combinations for practical build-configuration testing.
+  - added a Linux package dependency matrix (Debian/Ubuntu and Fedora/RHEL) mapped to configure flags.
+  - updated selected Linux configure combinations to include `--with-ssl=openssl` consistently.
+  - corrected pair_ap wording/typos and clarified fruit pairing setup endpoint (`/pair-setup-pin`).
+
+### Validation
+- Rebuilt and ran TinySVCmDNS labels regression tests after code fixes:
+  - `tests/test_tinysvcmdns_labels_regression.c` (3/3 tests passed).
+- Re-ran focused FFT regression test after FFT/Convolver fixes:
+  - `tests/test_audiofft_regression` (passed).

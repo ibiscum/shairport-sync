@@ -19,8 +19,8 @@
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 // ==================================================================================
 
-#ifndef _FFTCONVOLVER_UTILITIES_H
-#define _FFTCONVOLVER_UTILITIES_H
+#ifndef FFTCONVOLVER_UTILITIES_H
+#define FFTCONVOLVER_UTILITIES_H
 
 #include <algorithm>
 #include <cassert>

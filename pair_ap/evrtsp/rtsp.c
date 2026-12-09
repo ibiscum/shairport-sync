@@ -180,7 +180,7 @@ extern int debug;
 
 static int socket_connect(int fd, const char *address, unsigned short port);
 static int bind_socket_ai(int family, struct addrinfo *, int reuse);
-static int bind_socket(int family, const char *, u_short, int reuse);
+static int bind_socket(int family, const char *, uint16_t, int reuse);
 static void name_from_addr(struct sockaddr *, socklen_t, char **, char **);
 static void evrtsp_connection_start_detectclose(
 	struct evrtsp_connection *evcon);
@@ -368,7 +368,7 @@ evrtsp_make_header(struct evrtsp_connection *evcon, struct evrtsp_request *req)
 /* Separated host, port and file from URI */
 
 int /* FIXME: needed? */
-evrtsp_hostportfile(char *url, char **phost, u_short *pport, char **pfile)
+evrtsp_hostportfile(char *url, char **phost, uint16_t *pport, char **pfile)
 {
 	/* XXX not threadsafe. */
 	static char host[1024];
@@ -377,7 +377,7 @@ evrtsp_hostportfile(char *url, char **phost, u_short *pport, char **pfile)
 	const char *p2;
 	int len;
 	int ret;
-	u_short port;
+	uint16_t port;
 
 	len = strlen(RTSP_PREFIX);
 	if (strncasecmp(url, RTSP_PREFIX, len))
@@ -1321,7 +1321,7 @@ evrtsp_connection_set_ciphercb(struct evrtsp_connection *evcon,
 
 void
 evrtsp_connection_get_local_address(struct evrtsp_connection *evcon,
-    char **address, u_short *port, int *family)
+    char **address, uint16_t *port, int *family)
 {
   union {
     struct sockaddr_storage ss;
@@ -1374,7 +1374,7 @@ evrtsp_connection_get_local_address(struct evrtsp_connection *evcon,
 
 void
 evrtsp_connection_get_peer(struct evrtsp_connection *evcon,
-    char **address, u_short *port)
+    char **address, uint16_t *port)
 {
 	*address = evcon->address;
 	*port = evcon->port;
@@ -1713,7 +1713,7 @@ bind_socket_ai(int family, struct addrinfo *ai, int reuse)
 }
 
 static struct addrinfo *
-make_addrinfo(const char *address, u_short port)
+make_addrinfo(const char *address, uint16_t port)
 {
         struct addrinfo *aitop = NULL;
 
@@ -1751,7 +1751,7 @@ make_addrinfo(const char *address, u_short port)
 }
 
 static int
-bind_socket(int family, const char *address, u_short port, int reuse)
+bind_socket(int family, const char *address, uint16_t port, int reuse)
 {
 	int fd;
 	struct addrinfo *aitop = NULL;

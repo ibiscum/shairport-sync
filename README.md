@@ -1,3 +1,10 @@
+> Please note: this is a personal, opinionated fork tailored to my own setup.  
+> The upstream project is located at: https://github.com/mikebrady/shairport-sync.git
+>
+> This repository is maintained as a friendly fork.
+> Upstream MAJOR.MINOR.PATCH is preserved; downstream releases are published as X.Y.Z-<fork>.N.
+> Details see [here](docs/Friendly-Fork.md)
+
 # Shairport Sync
 Shairport Sync is an [AirPlay](https://www.pocket-lint.com/speakers/news/apple/144646-apple-airplay-2-vs-airplay-what-s-the-difference) audio player for Linux, FreeBSD, macOS and OpenBSD. It plays audio streamed from Apple devices and from AirPlay sources such as [OwnTone](https://github.com/owntone/owntone-server) (formerly `forked-daapd`).
 
@@ -15,10 +22,10 @@ Shairport Sync does not support AirPlay video or photo streaming.
 * If you are updating from a previous version of Shairport Sync, please visit the [release notes](RELEASENOTES.md) for possible breaking changes.
 * A building guide is available [here](BUILD.md).
 * A Docker image is available on the [Docker Hub](https://hub.docker.com/r/mikebrady/shairport-sync). Also see [docker/README.md](docker/README.md).
-* Next Steps and Advanced Topics are [here](documents/Advanced Topics/README.md).
-* Architecture and implementation flow documents index is [here](documents/README.md).
+* Next Steps and Advanced Topics are [here](docs/Advanced-Topics/README.md).
+* Architecture and implementation flow documents index is [here](docs/README.md).
 * Runtime settings are documented [here](scripts/shairport-sync.conf).
-* Build configuration options are detailed in [CONFIGURATION FLAGS.md](CONFIGURATION FLAGS.md).
+* Build configuration options are detailed in [CONFIGURATIONFLAGS.md](CONFIGURATIONFLAGS.md).
 * The `man` page, detailing command-line options, is [here](https://raw.githack.com/mikebrady/shairport-sync/master/man/shairport-sync.1.xml).
 * Some advanced topics are developed in [ADVANCED TOPICS](https://github.com/mikebrady/shairport-sync/tree/master/ADVANCED%20TOPICS).
 
@@ -33,10 +40,10 @@ Shairport Sync does not support AirPlay video or photo streaming.
 * Flexible output rates, formats and channels with built-in transcoding.
 * Remote Control – Remote control commands -- such as `play`, `pause`, and volume-setting commands -- can be sent to players via the D-Bus, MPRIS and MQTT interfaces.
 
-Some features require configuration at build time – see [CONFIGURATION FLAGS.md](CONFIGURATION FLAGS.md).
+Some features require configuration at build time – see [CONFIGURATIONFLAGS.md](CONFIGURATIONFLAGS.md).
 
 # Status
-Shairport Sync was designed to [run best](documents/Advanced Topics/GetTheBest.md) on stable, dedicated, stand-alone low-power "headless" systems with ALSA as the audio system and with a decent CD-quality Digital to Analog Converter (DAC).
+Shairport Sync was designed to [run best](docs/Advanced-Topics/GetTheBest.md) on stable, dedicated, stand-alone low-power "headless" systems with ALSA as the audio system and with a decent CD-quality Digital to Analog Converter (DAC).
 
 Shairport Sync runs on recent (2018 onwards) Linux systems, FreeBSD from 12.1 onwards, macOS and OpenBSD. It requires a system with the power of a Raspberry Pi B or better.
 
@@ -65,7 +72,7 @@ The audio that Shairport Sync receives is sent to the computer's sound system, t
 ## Synchronised Audio
 Shairport Sync offers *full audio synchronization*. Full audio synchronization means that audio is played on the output device at exactly the time specified by the audio source. To accomplish this, Shairport Sync needs access to audio systems – such as ALSA on Linux and `sndio` on FreeBSD and OpenBSD – that provide very accurate timing information about audio being streamed to output devices. Ideally, Shairport Sync should have direct access to the output device used, which should be a real sound card capable of working with 44,100 or 48,000 samples ("frames") per second, interleaved PCM stereo of 8, 16, 24 or 32 bits. Shairport Sync will choose a suitable output rate, format and channel count. This can be done manually or automatically.
 
-Shairport Sync works well with sound servers such as PipeWire and PulseAudiov -- widely used sound servers found on many desktop Linuxes -- and with CoreAudio on macOS. While the timing information is not as accurate as that of ALSA or `sndio`, it is often impractical to bypass these systems. 
+Shairport Sync works well with sound servers such as PipeWire and PulseAudio -- widely used sound servers found on many desktop Linuxes -- and with CoreAudio on macOS. While the timing information is not as accurate as that of ALSA or `sndio`, it is often impractical to bypass these systems. 
 
 For other use cases, Shairport Sync can provide synchronised audio output to a unix pipe or to `STDOUT`, or to audio systems that do not provide timing information. This could perhaps be described as *partial audio synchronization*, where synchronised audio is provided by Shairport Sync, but what happens to it in the subsequent processing chain, before it reaches the listener's ear, is outside the control of Shairport Sync.
 
@@ -85,7 +92,7 @@ Timestamps are referenced relative to the source computer's clock – the "sourc
 
 ./configure --with-ssl=openssl --with-pkg-config --with-avahi --with-alsa --with-pipewire --with-airplay-2
 
-./configure --with-ssl=openssl --with-pkg-config --with-airplay-2 --with-alsa --with-avahi --with-pipe --with-metadata --with-dbus-interface --with-dbus-test-client --with-systemd-startup --with-configfiles
+CFLAGS="-O2 -mcpu=cortex-a72" ./configure --with-ssl=openssl --with-pkg-config --with-airplay-2 --with-alsa --with-avahi --with-pipe --with-metadata --with-dbus-interface --with-dbus-test-client --with-systemd-startup --with-configfiles
 ```
 
 ### Note on `pipe` output format/rate
@@ -104,7 +111,7 @@ Defaults are build-mode dependent:
 * Classic (non-AirPlay-2) builds default to `S16_LE` at `44100` Hz, 2 channels.
 
 For detailed guidance (including downstream consumer alignment such as Snapserver), see:
-[documents/Pipe-Audio-Backend-Flow.md](documents/Pipe-Audio-Backend-Flow.md).
+[docs/Pipe-Audio-Backend-Flow.md](docs/Pipe-Audio-Backend-Flow.md).
 
 > **Warning (Snapserver 24/48):** `pipe.output_format` values `S24_3LE` and `S24_LE` may produce
 > audible distortion with Snapserver when configured as `sampleformat=48000:24:2`. For stable

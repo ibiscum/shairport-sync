@@ -35,6 +35,7 @@ int get_ptp_anchor_local_time_info(rtsp_conn_info *conn, uint32_t *anchorRTP,
 void reset_ptp_anchor_info(rtsp_conn_info *conn);
 void note_ptp_rtp_timestamp(rtsp_conn_info *conn, uint32_t timestamp);
 void *rtp_ap2_control_receiver(void *arg);
+void rtp_ap2_control_receiver_stop(rtsp_conn_info *conn);
 void *rtp_realtime_audio_receiver(void *arg);
 void set_ptp_anchor_info(rtsp_conn_info *conn, uint64_t clock_id, uint32_t rtptime,
                          uint64_t networktime);

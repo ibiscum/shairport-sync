@@ -27,16 +27,17 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
  * THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-#ifndef _EVRTSP_H_
-#define _EVRTSP_H_
+#ifndef EVRTSP_H
+#define EVRTSP_H
 
 #include <event2/event.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#ifdef WIN32
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
 #include <windows.h>
@@ -146,12 +147,12 @@ void evrtsp_connection_set_base(struct evrtsp_connection *evcon,
 
 /** Get the remote address and port associated with this connection. */
 void evrtsp_connection_get_peer(struct evrtsp_connection *evcon,
-    char **address, u_short *port);
+    char **address, uint16_t *port);
 
 /** Get the local address, port and family associated with this connection. */
 void
 evrtsp_connection_get_local_address(struct evrtsp_connection *evcon,
-    char **address, u_short *port, int *family);
+    char **address, uint16_t *port, int *family);
 
 /** The connection gets ownership of the request */
 int evrtsp_make_request(struct evrtsp_connection *evcon,
@@ -173,4 +174,4 @@ const char *evrtsp_method(enum evrtsp_cmd_type type);
 }
 #endif
 
-#endif /* !_EVRTSP_H_ */
+#endif /* !EVRTSP_H */

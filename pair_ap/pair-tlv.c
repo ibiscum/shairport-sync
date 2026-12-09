@@ -32,6 +32,15 @@
 #include "pair-tlv.h"
 #include "pair-internal.h"
 
+static void
+tlv_list_free(pair_tlv_t *head) {
+    while (head) {
+        pair_tlv_t *next = head->next;
+        free(head->value);
+        free(head);
+        head = next;
+    }
+}
 
 static int
 tlv_add_value_(pair_tlv_values_t *values, uint8_t type, uint8_t *value, size_t size) {
@@ -86,6 +95,9 @@ pair_tlv_free(pair_tlv_values_t *values) {
 
 int
 pair_tlv_add_value(pair_tlv_values_t *values, uint8_t type, const uint8_t *value, size_t size) {
+    if (!values || (size > 0 && !value))
+        return PAIR_TLV_ERROR_INSUFFICIENT_SIZE;
+
     uint8_t *data = NULL;
     int ret;
     if (size) {
@@ -103,6 +115,9 @@ pair_tlv_add_value(pair_tlv_values_t *values, uint8_t type, const uint8_t *value
 
 pair_tlv_t *
 pair_tlv_get_value(const pair_tlv_values_t *values, uint8_t type) {
+    if (!values)
+        return NULL;
+
     pair_tlv_t *t = values->head;
     while (t) {
         if (t->type == type)
@@ -114,6 +129,9 @@ pair_tlv_get_value(const pair_tlv_values_t *values, uint8_t type) {
 
 int
 pair_tlv_format(const pair_tlv_values_t *values, uint8_t *buffer, size_t *size) {
+    if (!values || !size)
+        return PAIR_TLV_ERROR_INSUFFICIENT_SIZE;
+
     size_t required_size = 0;
     pair_tlv_t *t = values->head;
     while (t) {
@@ -122,7 +140,7 @@ pair_tlv_format(const pair_tlv_values_t *values, uint8_t *buffer, size_t *size) 
         t = t->next;
     }
 
-    if (*size < required_size) {
+    if (*size < required_size || (required_size > 0 && !buffer)) {
         *size = required_size;
         return PAIR_TLV_ERROR_INSUFFICIENT_SIZE;
     }
@@ -160,6 +178,10 @@ pair_tlv_format(const pair_tlv_values_t *values, uint8_t *buffer, size_t *size) 
 
 int
 pair_tlv_parse(const uint8_t *buffer, size_t length, pair_tlv_values_t *values) {
+    if (!values || (length > 0 && !buffer))
+        return PAIR_TLV_ERROR_INSUFFICIENT_SIZE;
+
+    pair_tlv_values_t parsed = { .head = NULL };
     size_t i = 0;
     int ret;
     while (i < length) {
@@ -174,17 +196,26 @@ pair_tlv_parse(const uint8_t *buffer, size_t length, pair_tlv_values_t *values) 
         size_t j = i;
         while (j + 1 < length && buffer[j] == type && buffer[j+1] == 255) {
             size_t chunk_size = buffer[j+1];
+            if (chunk_size > length - j - 2) {
+                tlv_list_free(parsed.head);
+                return PAIR_TLV_ERROR_INSUFFICIENT_SIZE;
+            }
             size += chunk_size;
             j += chunk_size + 2;
         }
         if (j + 1 < length && buffer[j] == type) {
             size_t chunk_size = buffer[j+1];
+            if (chunk_size > length - j - 2) {
+                tlv_list_free(parsed.head);
+                return PAIR_TLV_ERROR_INSUFFICIENT_SIZE;
+            }
             size += chunk_size;
         }
 
         // allocate memory to hold all pieces of chunked data and copy data there
         if (size != 0) {
-            data = malloc(size);
+            if (size <= PAIR_TLV_MAXIMUM_MEMORY_ALLOCATION)
+                data = malloc(size);
             if (!data)
                 return PAIR_TLV_ERROR_MEMORY;
 
@@ -194,11 +225,18 @@ pair_tlv_parse(const uint8_t *buffer, size_t length, pair_tlv_values_t *values) 
             while (remaining) {
                 if (i + 2 > length) {
                     free(data);
+                    tlv_list_free(parsed.head);
+                    return PAIR_TLV_ERROR_INSUFFICIENT_SIZE;
+                }
+                if (buffer[i] != type) {
+                    free(data);
+                    tlv_list_free(parsed.head);
                     return PAIR_TLV_ERROR_INSUFFICIENT_SIZE;
                 }
                 size_t chunk_size = buffer[i+1];
                 if (chunk_size > length - i - 2) {
                     free(data);
+                    tlv_list_free(parsed.head);
                     return PAIR_TLV_ERROR_INSUFFICIENT_SIZE;
                 }
                 memcpy(p, &buffer[i+2], chunk_size);
@@ -210,11 +248,21 @@ pair_tlv_parse(const uint8_t *buffer, size_t length, pair_tlv_values_t *values) 
             i += 2;
         }
 
-        ret = tlv_add_value_(values, type, data, size);
+        ret = tlv_add_value_(&parsed, type, data, size);
         if (ret < 0) {
             free(data);
+            tlv_list_free(parsed.head);
             return ret;
         }
+    }
+
+    if (!values->head) {
+        values->head = parsed.head;
+    } else {
+        pair_tlv_t *tail = values->head;
+        while (tail->next)
+            tail = tail->next;
+        tail->next = parsed.head;
     }
 
     return 0;

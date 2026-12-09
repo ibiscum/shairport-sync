@@ -2023,6 +2023,9 @@ char *get_version_string() {
 #ifdef CONFIG_PIPE
     strcat(version_string, "-pipe");
 #endif
+#ifdef CONFIG_BLOCKAUDIO
+    strcat(version_string, "-blockaudio");
+#endif
 #ifdef CONFIG_SOXR
     strcat(version_string, "-soxr");
 #endif
@@ -2040,6 +2043,9 @@ char *get_version_string() {
 #endif
 #ifdef CONFIG_MPRIS_INTERFACE
     strcat(version_string, "-mpris");
+#endif
+#ifdef CONFIG_MRP_RELAY
+    strcat(version_string, "-mrp");
 #endif
     strcat(version_string, "-sysconfdir:");
     strcat(version_string, SYSCONFDIR);

@@ -16,6 +16,8 @@
 #include <pthread.h>
 #include <syslog.h>
 
+#include "../utilities/debug.h"
+
 #ifndef SOCKET_ERROR
 #define SOCKET_ERROR -1
 #endif
@@ -34,16 +36,6 @@ typedef struct {
   void (*mdns_dacp_monitor_set_id)(const char *);
   void (*mdns_dacp_monitor_stop)(void);
 } mdns_backend;
-
-void _debug(const char *filename, const int linenumber, int level, const char *format, ...);
-void _inform(const char *filename, const int linenumber, const char *format, ...);
-void _warn(const char *filename, const int linenumber, const char *format, ...);
-void _die(const char *filename, const int linenumber, const char *format, ...);
-
-#define debug(level, ...) _debug(__FILE__, __LINE__, level, __VA_ARGS__)
-#define inform(...) _inform(__FILE__, __LINE__, __VA_ARGS__)
-#define warn(...) _warn(__FILE__, __LINE__, __VA_ARGS__)
-#define die(...) _die(__FILE__, __LINE__, __VA_ARGS__)
 
 int named_pthread_create(pthread_t *restrict thread, const pthread_attr_t *restrict attr,
                          void *(*start_routine)(void *), void *restrict arg,

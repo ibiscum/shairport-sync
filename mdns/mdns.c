@@ -1,7 +1,7 @@
 /*
  * mDNS registration handler. This file is part of Shairport.
  * Copyright (c) James Laird 2013
- * Modifications, updates and additions (c) Mike Brady 2014--2025
+ * Modifications, updates and additions (c) Mike Brady 2014--2026
  * All rights reserved.
  *
  * Permission is hereby granted, free of charge, to any person
@@ -27,17 +27,24 @@
 
 #include "mdns.h"
 #include "common.h"
-#include <memory.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "mdns_registry.h"
+
+
+// Intentionally a no-op for now; backend-specific setup happens in mdns_register.
+void mdns_init() {
+}
 
 #ifdef CONFIG_AVAHI
 extern mdns_backend mdns_avahi;
 #endif
+
 #ifdef CONFIG_DNS_SD
 extern mdns_backend mdns_dns_sd;
 #endif
+
 #ifdef CONFIG_TINYSVCMDNS
 extern mdns_backend mdns_tinysvcmdns;
 #endif
@@ -46,6 +53,7 @@ extern mdns_backend mdns_tinysvcmdns;
 extern mdns_backend mdns_external_avahi;
 extern mdns_backend mdns_external_dns_sd;
 #endif
+
 #ifdef CONFIG_METADATA
 extern mdns_backend mdns_metadata;
 #endif
@@ -108,16 +116,20 @@ void mdns_register(char **txt_records, char **secondary_txt_records) {
   if (config.mdns_name != NULL) {
     int backend_found = 0;
     for (b = mdns_backends; *b; b++) {
-      if (strcmp((*b)->name, config.mdns_name) != 0) // Not the one we are looking for
+      if (strcmp((*b)->name, config.mdns_name) != 0)
         continue;
 
       backend_found = 1;
-      int error = (*b)->mdns_register(ap1_service_name, config.service_name, config.port,
-                                      txt_records, secondary_txt_records);
-      if (error >= 0) {
+      if ((*b)->mdns_register == NULL) {
+        warn("mDNS backend \"%s\" has no register function.", (*b)->name);
+        break;
+      }
+      int rc = (*b)->mdns_register(ap1_service_name, config.service_name, config.port, txt_records,
+                                   secondary_txt_records);
+      if (rc >= 0) {
         config.mdns = *b;
       } else {
-        warn("mDNS backend \"%s\" failed to register (error %d).", (*b)->name, error);
+        warn("mDNS backend \"%s\" failed to register (error %d).", (*b)->name, rc);
       }
       break;
     }
@@ -125,25 +137,27 @@ void mdns_register(char **txt_records, char **secondary_txt_records) {
     if (backend_found == 0)
       warn("mDNS backend \"%s\" not found.", config.mdns_name);
   } else {
-    // default -- pick the first back end
+    // Default -- pick the first backend that registers successfully.
     for (b = mdns_backends; *b; b++) {
-      int error = (*b)->mdns_register(ap1_service_name, config.service_name, config.port,
-                                      txt_records, secondary_txt_records);
-      if (error >= 0) {
+      if ((*b)->mdns_register == NULL) {
+        debug(1, "mDNS backend \"%s\" has no register function.", (*b)->name);
+        continue;
+      }
+      int rc = (*b)->mdns_register(ap1_service_name, config.service_name, config.port, txt_records,
+                                   secondary_txt_records);
+      if (rc >= 0) {
         config.mdns = *b;
         break;
       } else {
-        debug(1, "mDNS backend \"%s\" failed to register (error %d).", (*b)->name, error);
+        debug(1, "mDNS backend \"%s\" failed to register (error %d).", (*b)->name, rc);
       }
     }
   }
 
-  if (config.mdns == NULL) {
-    free(ap1_service_name);
+  if (config.mdns == NULL)
     die("Could not establish mDNS advertisement!");
-  }
 
-  mdns_dacp_monitor_start(); // create a dacp monitor thread
+  mdns_dacp_monitor_start(); // create a DACP monitor thread
   free(ap1_service_name);
 }
 
@@ -159,7 +173,10 @@ void mdns_update(char **txt_records, char **secondary_txt_records) {
 void mdns_unregister(void) {
   if (config.mdns && mdns_backend_is_known(config.mdns)) {
     mdns_dacp_monitor_stop();
-    config.mdns->mdns_unregister();
+    if (config.mdns->mdns_unregister)
+      config.mdns->mdns_unregister();
+    else
+      warn("mDNS backend \"%s\" has no unregister function.", config.mdns->name);
   } else if (config.mdns) {
     warn("Ignoring stale mDNS backend pointer while unregistering.");
   }

@@ -1,4 +1,5 @@
 #pragma once
+#include "audio_bitrate_structs.h"
 #include "player.h"
 
 /* Reset meter state.

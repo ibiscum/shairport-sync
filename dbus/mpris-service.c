@@ -34,6 +34,7 @@
 #ifdef CONFIG_MPRIS_INTERFACE
 
 #include "common.h"
+#include "dacp.h"
 #include "player.h"
 #include "rtsp.h"
 
@@ -48,8 +49,10 @@
 #include "utilities/string_utilities.h"
 
 static guint ownerID = 0;
+static char *bus_name = NULL; // "org.mpris.MediaPlayer2.ShairportSync" plus optional bus name tag
 static GBusType mpris_bus_type = G_BUS_TYPE_SYSTEM; // default is the dbus system message bus
 static int mpris_shutting_down = 0;
+static int mpris_name_acquired = 0;
 
 MediaPlayer2 *mprisPlayerSkeleton = NULL;
 MediaPlayer2Player *mprisPlayerPlayerSkeleton = NULL;
@@ -86,6 +89,10 @@ void mpris_metadata_watcher(struct metadata_bundle *argc) {
   case RS_ALL:
     strcpy(response, "Playlist");
     break;
+  default:
+    debug(1, "Unexpected repeat status -- defaulting to \"None\".");
+    strcpy(response, "None");
+    break;
   }
 
   media_player2_player_set_loop_status(mprisPlayerPlayerSkeleton, response);
@@ -103,6 +110,10 @@ void mpris_metadata_watcher(struct metadata_bundle *argc) {
     break;
   case PS_PLAYING:
     strcpy(response, "Playing");
+    break;
+  default:
+    debug(1, "Unexpected player state -- defaulting to \"Stopped\".");
+    strcpy(response, "Stopped");
     break;
   }
 
@@ -180,7 +191,7 @@ void mpris_metadata_watcher(struct metadata_bundle *argc) {
   }
 
   if (argc->npi.songtime_in_microseconds.valid) {
-    GVariant *tracklength = g_variant_new("x", argc->npi.songtime_in_microseconds);
+    GVariant *tracklength = g_variant_new("x", argc->npi.songtime_in_microseconds.value);
     g_variant_builder_add(dict_builder, "{sv}", "mpris:length", tracklength);
   }
 
@@ -246,7 +257,7 @@ static gboolean on_handle_play(MediaPlayer2Player *skeleton, GDBusMethodInvocati
   return TRUE;
 }
 
-static gboolean on_handle_set_volume(MediaPlayer2Player *skeleton,
+static gboolean on_handle_set_volume(__attribute__((unused)) MediaPlayer2Player *skeleton,
                                      GDBusMethodInvocation *invocation, const gdouble volume,
                                      __attribute__((unused)) gpointer user_data) {
 #ifdef CONFIG_DACP_CLIENT
@@ -328,13 +339,6 @@ static void on_mpris_bus_acquired(GDBusConnection *connection, const gchar *name
 
   add_metadata_watcher(mpris_metadata_watcher);
 
-  // connect to the bus
-
-  g_dbus_interface_skeleton_export(G_DBUS_INTERFACE_SKELETON(mprisPlayerSkeleton), connection,
-                                   "/org/mpris/MediaPlayer2", NULL);
-  g_dbus_interface_skeleton_export(G_DBUS_INTERFACE_SKELETON(mprisPlayerPlayerSkeleton), connection,
-                                   "/org/mpris/MediaPlayer2", NULL);
-
   debug(2, "MPRIS objects exported on the %s bus.",
         (mpris_bus_type == G_BUS_TYPE_SESSION) ? "session" : "system");
 }
@@ -386,7 +390,7 @@ int start_mpris_service() {
 
   free(bus_name);
   bus_name = dbus_bus_name("org.mpris.MediaPlayer2.ShairportSync", config.dbus_nametag);
-  debug(1, "Looking for an MPRIS interface \"%s\" on the %s bus.", bus_name,
+  debug(2, "Looking for an MPRIS interface \"%s\" on the %s bus.", bus_name,
         (mpris_bus_type == G_BUS_TYPE_SESSION) ? "session" : "system");
   ownerID = g_bus_own_name(mpris_bus_type, bus_name, G_BUS_NAME_OWNER_FLAGS_NONE,
                            on_mpris_bus_acquired, on_mpris_name_acquired, on_mpris_name_lost, NULL,

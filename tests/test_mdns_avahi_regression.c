@@ -16,6 +16,7 @@ static int setup(__attribute__((unused)) void **state) {
   memset(&config, 0, sizeof(config));
   config.regtype = "_raop._tcp";
   config.regtype2 = "_airplay._tcp";
+  config.service_type = APST_airplay2;
   return 0;
 }
 
@@ -31,6 +32,15 @@ static void test_update_empty_arrays_then_unregister_has_no_double_free(__attrib
   mdns_avahi.mdns_unregister();
 
   assert_int_equal(mdns_avahi_stub_string_list_double_free_detected, 0);
+}
+
+static void test_register_accepts_null_txt_arrays(__attribute__((unused)) void **state) {
+  assert_int_equal(mdns_avahi.mdns_register("010203040506@Receiver", "Receiver", 7000, NULL, NULL),
+                   0);
+  mdns_avahi.mdns_unregister();
+
+  assert_int_equal(mdns_avahi_stub_add_service_call_count, 2);
+  assert_int_equal(mdns_avahi_stub_group_free_count, 1);
 }
 
 static void test_update_propagates_primary_error(__attribute__((unused)) void **state) {
@@ -70,6 +80,7 @@ int main(void) {
   const struct CMUnitTest tests[] = {
       cmocka_unit_test_setup_teardown(
           test_update_empty_arrays_then_unregister_has_no_double_free, setup, NULL),
+      cmocka_unit_test_setup_teardown(test_register_accepts_null_txt_arrays, setup, NULL),
       cmocka_unit_test_setup_teardown(test_update_propagates_primary_error, setup, NULL),
       cmocka_unit_test_setup_teardown(test_unregister_frees_group_and_allows_reregister, setup,
                                       NULL),

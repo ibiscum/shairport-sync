@@ -340,7 +340,7 @@ static void register_service(AvahiClient *c) {
               config.address);
       }
     }
-    if (ap2_text_record_string_list) {
+    if (config.service_type == APST_airplay2) {
       ret = avahi_entry_group_add_service_strlst(group, selected_interface, AVAHI_PROTO_UNSPEC, 0,
                                                  ap2_service_name, config.regtype2, NULL,
                                                  host_to_use, port, ap2_text_record_string_list);
@@ -348,7 +348,7 @@ static void register_service(AvahiClient *c) {
         die("Error: AirPlay 2 name \"%s\" is already in use.", ap2_service_name);
       }
     }
-    if ((ret == 0) && (text_record_string_list)) {
+    if (ret == 0) {
       ret = avahi_entry_group_add_service_strlst(group, selected_interface, AVAHI_PROTO_UNSPEC, 0,
                                                  service_name, config.regtype, NULL, host_to_use,
                                                  port, text_record_string_list);
@@ -467,17 +467,17 @@ static int avahi_update(char **txt_records, char **secondary_txt_records) {
     text_record_string_list = NULL;
     if (*txt_records != NULL) {
       text_record_string_list = avahi_string_list_new_from_array((const char **)txt_records, -1);
-      err = avahi_entry_group_update_service_txt_strlst(
-          group, selected_interface, AVAHI_PROTO_UNSPEC, 0, service_name, config.regtype, NULL,
-          text_record_string_list);
-      if (err != 0) {
-        debug(1,
-              "avahi_entry_group_update_service_txt_strlst error \"%s\" updating primary txt "
-              "records.",
-              avahi_strerror(err));
-        if (rv == 0)
-          rv = err;
-      }
+    }
+    err = avahi_entry_group_update_service_txt_strlst(
+        group, selected_interface, AVAHI_PROTO_UNSPEC, 0, service_name, config.regtype, NULL,
+        text_record_string_list);
+    if (err != 0) {
+      debug(1,
+            "avahi_entry_group_update_service_txt_strlst error \"%s\" updating primary txt "
+            "records.",
+            avahi_strerror(err));
+      if (rv == 0)
+        rv = err;
     }
   }
 
@@ -488,17 +488,17 @@ static int avahi_update(char **txt_records, char **secondary_txt_records) {
     if (*secondary_txt_records != NULL) {
       ap2_text_record_string_list =
           avahi_string_list_new_from_array((const char **)secondary_txt_records, -1);
-      err = avahi_entry_group_update_service_txt_strlst(
-          group, selected_interface, AVAHI_PROTO_UNSPEC, 0, ap2_service_name, config.regtype2, NULL,
-          ap2_text_record_string_list);
-      if (err != 0) {
-        debug(1,
-              "avahi_entry_group_update_service_txt_strlst error \"%s\" updating secondary txt "
-              "records.",
-              avahi_strerror(err));
-        if (rv == 0)
-          rv = err;
-      }
+    }
+    err = avahi_entry_group_update_service_txt_strlst(
+        group, selected_interface, AVAHI_PROTO_UNSPEC, 0, ap2_service_name, config.regtype2, NULL,
+        ap2_text_record_string_list);
+    if (err != 0) {
+      debug(1,
+            "avahi_entry_group_update_service_txt_strlst error \"%s\" updating secondary txt "
+            "records.",
+            avahi_strerror(err));
+      if (rv == 0)
+        rv = err;
     }
   }
 
@@ -522,16 +522,18 @@ static int avahi_register(char *ap1name, char *ap2name, int srvport, char **txt_
     goto fail;
   }
 
-  text_record_string_list = avahi_string_list_new_from_array((const char **)txt_records, -1);
-  if ((txt_records != NULL) && (text_record_string_list == NULL)) {
+  if ((txt_records != NULL) && (*txt_records != NULL))
+    text_record_string_list = avahi_string_list_new_from_array((const char **)txt_records, -1);
+  if ((txt_records != NULL) && (*txt_records != NULL) && (text_record_string_list == NULL)) {
     warn("couldn't allocate primary avahi text record list.");
     goto fail;
   }
 
-  if (secondary_txt_records != NULL)
+  if ((secondary_txt_records != NULL) && (*secondary_txt_records != NULL))
     ap2_text_record_string_list =
         avahi_string_list_new_from_array((const char **)secondary_txt_records, -1);
-  if ((secondary_txt_records != NULL) && (ap2_text_record_string_list == NULL)) {
+  if ((secondary_txt_records != NULL) && (*secondary_txt_records != NULL) &&
+      (ap2_text_record_string_list == NULL)) {
     warn("couldn't allocate secondary avahi text record list.");
     goto fail;
   }

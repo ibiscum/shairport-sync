@@ -19,8 +19,8 @@
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 // ==================================================================================
 
-#ifndef _FFTCONVOLVER_FFTCONVOLVER_H
-#define _FFTCONVOLVER_FFTCONVOLVER_H
+#ifndef FFTCONVOLVER_FFTCONVOLVER_H
+#define FFTCONVOLVER_FFTCONVOLVER_H
 
 #include "AudioFFT.h"
 #include "Utilities.h"

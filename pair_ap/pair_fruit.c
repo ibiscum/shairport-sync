@@ -35,7 +35,20 @@
 
 #include <assert.h>
 
+#if !defined(CONFIG_GCRYPT) && !defined(CONFIG_OPENSSL)
+#if defined(HAVE_CONFIG_H)
+#include "config.h"
+#elif defined(__has_include)
+#if __has_include("config.h")
+#include "config.h"
+#endif
+#endif
+#endif
 #include "pair-internal.h"
+
+#ifndef SHA512_DIGEST_LENGTH
+#define SHA512_DIGEST_LENGTH 64
+#endif
 
 /* ----------------------------- DEFINES ETC ------------------------------- */
 
@@ -890,7 +903,7 @@ client_verify_new(struct pair_verify_context *handle, const char *client_setup_k
     return -1;
 
   if (device_id)
-    memcpy(vctx->device_id, device_id, strlen(device_id));
+    snprintf(vctx->device_id, sizeof(vctx->device_id), "%s", device_id);
 
   ptr = client_setup_keys;
   for (i = 0; i < sizeof(vctx->client_private_key); i++, ptr+=2)
@@ -901,6 +914,7 @@ client_verify_new(struct pair_verify_context *handle, const char *client_setup_k
     }
 
   crypto_sign_ed25519_sk_to_pk(vctx->client_public_key, vctx->client_private_key);
+  randombytes_buf(vctx->client_eph_private_key, sizeof(vctx->client_eph_private_key));
 
   return 0;
 }
@@ -939,7 +953,6 @@ static uint8_t *
 client_verify_request2(size_t *len, struct pair_verify_context *handle)
 {
   struct pair_client_verify_context *vctx = &handle->vctx.client;
-  uint8_t shared_secret[crypto_scalarmult_BYTES];
   uint8_t key[SHA512_DIGEST_LENGTH];
   uint8_t iv[SHA512_DIGEST_LENGTH];
   uint8_t encrypted[128]; // Alloc a bit extra, should only really need size of public key len
@@ -963,21 +976,24 @@ client_verify_request2(size_t *len, struct pair_verify_context *handle)
 
   free(data);
 
-  ret = crypto_scalarmult(shared_secret, vctx->client_eph_private_key, vctx->server_eph_public_key);
+  ret = crypto_scalarmult(vctx->shared_secret, vctx->client_eph_private_key,
+                          vctx->server_eph_public_key);
   if (ret < 0)
     {
       handle->errmsg = "Verify request 2: Curve 25519 returned an error";
       return NULL;
     }
 
-  ret = hash_ab(HASH_SHA512, key, (unsigned char *)AES_VERIFY_KEY, strlen(AES_VERIFY_KEY), shared_secret, sizeof(shared_secret));
+  ret = hash_ab(HASH_SHA512, key, (unsigned char *)AES_VERIFY_KEY, strlen(AES_VERIFY_KEY),
+                vctx->shared_secret, sizeof(vctx->shared_secret));
   if (ret < 0)
     {
       handle->errmsg = "Verify request 2: Hashing of key string and shared secret failed";
       return NULL;
     }
 
-  ret = hash_ab(HASH_SHA512, iv, (unsigned char *)AES_VERIFY_IV, strlen(AES_VERIFY_IV), shared_secret, sizeof(shared_secret));
+  ret = hash_ab(HASH_SHA512, iv, (unsigned char *)AES_VERIFY_IV, strlen(AES_VERIFY_IV),
+                vctx->shared_secret, sizeof(vctx->shared_secret));
   if (ret < 0)
     {
       handle->errmsg = "Verify request 2: Hashing of iv string and shared secret failed";
@@ -1013,7 +1029,7 @@ client_verify_response1(struct pair_verify_context *handle, const uint8_t *data,
   wanted = sizeof(vctx->server_eph_public_key) + sizeof(vctx->server_fruit_public_key);
   if (data_len < wanted)
     {
-      handle->errmsg = "Verify response 2: Unexpected response (too short)";
+      handle->errmsg = "Verify response 1: Unexpected response (too short)";
       return -1;
     }
 
@@ -1024,10 +1040,37 @@ client_verify_response1(struct pair_verify_context *handle, const uint8_t *data,
 }
 
 static int
-client_verify_response2(struct pair_verify_context *handle, __attribute__((unused)) const uint8_t *data, __attribute__((unused)) size_t data_len)
+client_verify_response2(struct pair_verify_context *handle, const uint8_t *data, size_t data_len)
 {
   struct pair_client_verify_context *vctx = &handle->vctx.client;
-  // TODO actually check response
+  plist_t dict = NULL;
+  plist_t error = NULL;
+
+  if ((data_len != 0) && (data == NULL))
+    {
+      handle->errmsg = "Verify response 2: Invalid response buffer";
+      return -1;
+    }
+
+  if (data_len != 0)
+    {
+      plist_from_bin((const char *)data, data_len, &dict);
+      if (dict == NULL)
+        {
+          handle->errmsg = "Verify response 2: Invalid plist response";
+          return -1;
+        }
+
+      error = plist_dict_get_item(dict, "error");
+      if (error != NULL)
+        {
+          plist_free(dict);
+          handle->errmsg = "Verify response 2: Server returned an error";
+          return -1;
+        }
+
+      plist_free(dict);
+    }
 
   memcpy(handle->result.shared_secret, vctx->shared_secret, sizeof(vctx->shared_secret));
   handle->result.shared_secret_len = sizeof(vctx->shared_secret);

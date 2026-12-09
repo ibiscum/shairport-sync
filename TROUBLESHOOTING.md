@@ -16,7 +16,7 @@ If you are using the default ALSA backend, don't forget to check two simple thin
 You can use `alsamixer` for both of these checks. A muted output has the letter(s) `M` as its value. Select it and type `M` again to unmute. 
 
 ### Sync is slightly off!
-Please see [Adjusting Sync](documents/Advanced Topics/AdjustingSync.md).
+Please see [Adjusting Sync](docs/Advanced-Topics/AdjustingSync.md).
 
 ### WiFi adapter running in power-saving / low-power mode
 
@@ -144,7 +144,7 @@ This refers to slower machines, such as the Raspberry Pi Zero or the original (s
 
 **Problem**
 
-Having compiled Shairport Sync properly using the README guide, and having completed the `make install` step, and having enabled startup on reboot using `$ sudo systemctl enable shairport-sync`, Shairport Sync will start manually upon entering `$sudo systemctl enable shairport-sync`, but it will not start automatically after a reboot.
+Having compiled Shairport Sync properly using the README guide, and having completed the `make install` step, and having enabled startup on reboot using `$ sudo systemctl enable shairport-sync`, Shairport Sync will start manually upon entering `$ sudo systemctl start shairport-sync`, but it will not start automatically after a reboot.
 
 **Possible Cause**
 
@@ -287,7 +287,7 @@ audio_backend_buffer_desired_length = 19845;
 
 ### AAC Decoder Issues (AirPlay 2 only)
 
-To play AirPlay 2 Buffered Audio streams, Shairport Sync needs an AAC decoder capable of decoding Planar Floating Point -- `fltp` -- AAC material. Unfortunately, not all systems have such a decoder. To troubleshoot this, the idea here is to use the [`ffmpeg`](https://www.ffmpeg.org) app, which may already be installed in your system, to list AAC decoders and to check that the default AAC decoder has `fplp` capability. Here is an example of where the AAC decoder _can_ decode `fltp` material. The system is a Raspberry Pi running 64-bit Raspberry Pi OS Lite 11 (Bullseye):
+To play AirPlay 2 Buffered Audio streams, Shairport Sync needs an AAC decoder capable of decoding Planar Floating Point -- `fltp` -- AAC material. Unfortunately, not all systems have such a decoder. To troubleshoot this, the idea here is to use the [`ffmpeg`](https://www.ffmpeg.org) app, which may already be installed in your system, to list AAC decoders and to check that the default AAC decoder has `fltp` capability. Here is an example of where the AAC decoder _can_ decode `fltp` material. The system is a Raspberry Pi running 64-bit Raspberry Pi OS Lite 11 (Bullseye):
 ```
 $ ffmpeg -decoders | grep -i aac
 

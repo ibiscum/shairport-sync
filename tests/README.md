@@ -23,6 +23,10 @@ and TXT record macro expansion contracts. The remote regression harness
 handled-state behavior for remote control operations. The remote header tests
 (`test_remote_header_self_containment` and `test_remote_header_api_contract`)
 guard public API signatures and `simple_command_t` value stability.
+The pairing API regression harness (`test_pair_api_regression`) also checks
+SHA-1/224/256/384/512 known digests, empty input, split updates, and hash context
+reuse. With OpenSSL, its sources compile with deprecation warnings treated as
+errors to guard against reintroducing deprecated SHA streaming calls.
 
 ## Standalone RTP minimal suite
 

@@ -1321,9 +1321,8 @@ static int init(int argc, char **argv) {
       else {
         warn("Invalid use_mmap_if_available option choice \"%s\". It should be "
              "\"yes\" or \"no\". "
-             "It remains set to \"yes\".",
-             str);
-        config.no_mmap = 0;
+             "It remains set to \"%s\".",
+             str, config.no_mmap == 0 ? "yes" : "no");
       }
     }
     /* Get the optional period size value */
@@ -1358,7 +1357,7 @@ static int init(int argc, char **argv) {
     if (config_lookup_float(config.cfg, "alsa.maximum_stall_time", &dvalue)) {
       if (dvalue < 0.0) {
         warn("Invalid alsa maximum write time setting \"%f\". It "
-             "must be greater than 0. Default is \"%f\". No setting is made.",
+             "must be greater than or equal to 0. Default is \"%f\". No setting is made.",
              dvalue, config.alsa_maximum_stall_time);
       } else {
         config.alsa_maximum_stall_time = dvalue;
@@ -1369,7 +1368,7 @@ static int init(int argc, char **argv) {
     if (config_lookup_float(config.cfg, "alsa.disable_standby_mode_silence_threshold", &dvalue)) {
       if (dvalue < 0.0) {
         warn("Invalid alsa disable_standby_mode_silence_threshold setting \"%f\". It "
-             "must be greater than 0. Default is \"%f\". No setting is made.",
+             "must be greater than or equal to 0. Default is \"%f\". No setting is made.",
              dvalue, config.disable_standby_mode_silence_threshold);
       } else {
         config.disable_standby_mode_silence_threshold = dvalue;
@@ -1381,7 +1380,7 @@ static int init(int argc, char **argv) {
                             &dvalue)) {
       if (dvalue < 0.0) {
         warn("Invalid alsa disable_standby_mode_silence_scan_interval setting \"%f\". It "
-             "must be greater than 0. Default is \"%f\". No setting is made.",
+             "must be greater than or equal to 0. Default is \"%f\". No setting is made.",
              dvalue, config.disable_standby_mode_silence_scan_interval);
       } else {
         config.disable_standby_mode_silence_scan_interval = dvalue;

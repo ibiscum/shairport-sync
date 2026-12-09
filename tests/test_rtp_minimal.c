@@ -224,6 +224,7 @@ static void test_decipher_without_session_key_skips_ingest(void **state) {
   assert_int_equal(player_put_packet_call_count, 0);
 }
 
+#ifdef CONFIG_AIRPLAY_2
 static void test_decipher_with_session_key_ingests_payload(void **state) {
   (void)state;
   rtsp_conn_info conn;
@@ -244,6 +245,14 @@ static void test_decipher_with_session_key_ingests_payload(void **state) {
   assert_int_equal(player_put_packet_last_timestamp, 123456);
   assert_int_equal(player_put_packet_last_len, 6);
 }
+#endif
+
+#ifndef CONFIG_AIRPLAY_2
+static void test_decipher_helpers_unavailable_without_airplay2(void **state) {
+  (void)state;
+  assert_true(1);
+}
+#endif
 
 #ifdef CONFIG_AIRPLAY_2
 static void test_resend_ap2_without_remote_socket_skips_send(void **state) {
@@ -328,16 +337,18 @@ int main(void) {
       cmocka_unit_test_setup(test_reset_anchor_info_clears_ntp_validity, setup),
       cmocka_unit_test_setup(test_rtp_setup_marks_running_and_binds_ports, setup),
       cmocka_unit_test_setup(test_resend_when_not_running_sends_nothing, setup),
-    cmocka_unit_test_setup(test_resend_running_sends_request, setup),
-    cmocka_unit_test_setup(test_resend_backoff_after_send_failure, setup),
-    cmocka_unit_test_setup(test_decipher_packet_too_short_is_rejected, setup),
-    cmocka_unit_test_setup(test_decipher_without_session_key_skips_ingest, setup),
-    cmocka_unit_test_setup(test_decipher_with_session_key_ingests_payload, setup),
-  #ifdef CONFIG_AIRPLAY_2
-    cmocka_unit_test_setup(test_resend_ap2_without_remote_socket_skips_send, setup),
-    cmocka_unit_test_setup(test_set_and_reset_ptp_anchor_info, setup),
-    cmocka_unit_test_setup(test_get_ptp_anchor_local_time_info_clock_ok, setup),
-  #endif
+      cmocka_unit_test_setup(test_resend_running_sends_request, setup),
+      cmocka_unit_test_setup(test_resend_backoff_after_send_failure, setup),
+#ifdef CONFIG_AIRPLAY_2
+      cmocka_unit_test_setup(test_decipher_packet_too_short_is_rejected, setup),
+      cmocka_unit_test_setup(test_decipher_without_session_key_skips_ingest, setup),
+      cmocka_unit_test_setup(test_decipher_with_session_key_ingests_payload, setup),
+      cmocka_unit_test_setup(test_resend_ap2_without_remote_socket_skips_send, setup),
+      cmocka_unit_test_setup(test_set_and_reset_ptp_anchor_info, setup),
+      cmocka_unit_test_setup(test_get_ptp_anchor_local_time_info_clock_ok, setup),
+#else
+      cmocka_unit_test_setup(test_decipher_helpers_unavailable_without_airplay2, setup),
+#endif
   };
 
   return cmocka_run_group_tests(tests, NULL, NULL);

@@ -72,7 +72,8 @@ static gboolean property_preflight_shairport_sync_validate_property(const gchar 
       } else {
         g_set_error(error, G_DBUS_ERROR, G_DBUS_ERROR_INVALID_ARGS,
                     "\"%s\" is not valid for ShairportSync.DisableStandbyMode. It must be one of "
-                    "the following: \"No\", \"Off\", \"Never\", \"Yes\", \"On\", \"Always\".",
+                    "the following: \"No\", \"Off\", \"Never\", \"Yes\", \"On\", \"Always\", "
+                    "\"Auto\".",
                     requested_value);
         result = FALSE;
       }
@@ -144,6 +145,7 @@ static gboolean property_preflight_shairport_sync_validate_property(const gchar 
                     "ShairportSync.ConvolutionImpulseResponseFiles, \"%s\": %s",
                     convolution_ir_files[convolution_ir_files_status - 1].filename,
                     sf_strerror(NULL));
+        free_ir_filenames(convolution_ir_files, convolution_ir_file_count);
         result = FALSE;
       }
     }
@@ -176,13 +178,6 @@ static gboolean property_preflight_shairport_sync_validate_property(const gchar 
     if (result) {
       debug(1, ">> set drift tolerance to %g seconds.", g_variant_get_double(*value));
       config.tolerance = g_variant_get_double(*value);
-    }
-  } else if (g_strcmp0(property_name, "LoudnessThreshold") == 0) {
-    result =
-        property_preflight_double_range(property_name, *value, -100.0, 0.0, "ShairportSync", error);
-    if (result) {
-      debug(1, ">> set loudness threshold to %g dB.", g_variant_get_double(*value));
-      config.loudness_reference_volume_db = g_variant_get_double(*value);
     }
   } else if (g_strcmp0(property_name, "LoudnessEnabled") == 0) {
     const gboolean enabled = g_variant_get_boolean(*value);

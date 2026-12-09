@@ -55,7 +55,7 @@ public:
   virtual void ifft(float *data, const float *re, const float *im) = 0;
 };
 
-constexpr bool IsPowerOf2(size_t val) { return (val == 1 || (val & (val - 1)) == 0); }
+constexpr bool IsPowerOf2(size_t val) { return val && ((val & (val - 1)) == 0); }
 
 template <typename TypeDest, typename TypeSrc>
 void ConvertBuffer(TypeDest *dest, const TypeSrc *src, size_t len) {
@@ -896,7 +896,7 @@ AudioFFT::AudioFFT() : _impl(new AudioFFTImplementation()) {}
 AudioFFT::~AudioFFT() {}
 
 void AudioFFT::init(size_t size) {
-  assert(detail::IsPowerOf2(size));
+  assert((size == 0) || detail::IsPowerOf2(size));
   _impl->init(size);
 }
 

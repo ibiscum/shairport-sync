@@ -52,9 +52,10 @@ noinst_LIBRARIES =
 
 # See below for the flags for the test client program
 
-shairport_sync_SOURCES = shairport.c bonjour_strings.c mdns/mdns.c common.c rtp.c \
+shairport_sync_SOURCES = shairport.c common.c rtp.c \
   player.c audio.c loudness.c activity_monitor.c \
   rtsp.c \
+  mdns/mdns.c mdns/mdns_record.c mdns/mdns_record_set.c mdns/mdns_registry.c mdns/mdns_services.c \
   utilities/debug.c \
   utilities/network_utilities.c \
   utilities/rtsp_message_utilities.c \
@@ -90,7 +91,7 @@ if USE_GIT_VERSION
 ## Check if the git version information has changed and rebuild gitversion.h if so
 .PHONY: gitversion-check
 gitversion-check: 
-	$(top_srcdir)/verify-gitversion
+	sh $(top_srcdir)/verify-gitversion
 
 BUILT_SOURCES += gitversion-check
 CLEANFILES += gitversion-stamp gitversion.h
@@ -136,6 +137,10 @@ endif
 
 if USE_PIPE
 shairport_sync_SOURCES += audio_pipe.c
+endif
+
+if USE_BLOCKAUDIO
+shairport_sync_SOURCES += audio_blockaudio.c
 endif
 
 if USE_DUMMY
@@ -206,6 +211,10 @@ shairport_sync_SOURCES += ap2_buffered_audio_processor.c ap2_event_receiver.c \
 
 if USE_METADATA_HUB
 shairport_sync_SOURCES += metadata/metadata_hub_handle_command_plist.c
+endif
+
+if USE_MRP_RELAY
+shairport_sync_SOURCES += mrp/mrp_protobuf.c mrp/mrp_relay.c
 endif
 
 shairport_sync_LDADD += lib_pair_ap.a

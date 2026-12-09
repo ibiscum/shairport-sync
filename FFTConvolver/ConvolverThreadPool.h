@@ -10,13 +10,9 @@
 #include <thread>
 #include <vector>
 
-// Use the fftconvolver namespace
-using fftconvolver::FFTConvolver;
-using fftconvolver::Sample;
-
 class ConvolverThreadPool {
 private:
-  std::vector<FFTConvolver *> _convolvers;
+  std::vector<fftconvolver::FFTConvolver *> _convolvers;
   std::vector<std::thread> _threads;
   std::queue<std::function<void()>> _taskQueue;
   std::mutex _queueMutex;
@@ -39,13 +35,15 @@ public:
   // blockSize: block size for convolution
   // ir: impulse response data
   // irLen: length of impulse response
-  bool initConvolver(size_t convolverId, size_t blockSize, const Sample *ir, size_t irLen);
+  bool initConvolver(size_t convolverId, size_t blockSize, const fftconvolver::Sample *ir,
+                     size_t irLen);
 
   // Initialize all convolvers with the same IR
-  bool initAllConvolvers(size_t blockSize, const Sample *ir, size_t irLen);
+  bool initAllConvolvers(size_t blockSize, const fftconvolver::Sample *ir, size_t irLen);
 
   // Queue a convolution task (non-blocking)
-  void processAsync(size_t convolverId, const Sample *input, Sample *output, size_t len);
+  void processAsync(size_t convolverId, const fftconvolver::Sample *input,
+                    fftconvolver::Sample *output, size_t len);
 
   // Wait for all queued tasks to complete (blocking)
   void waitForAll();

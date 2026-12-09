@@ -31,6 +31,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "config.h"
 
 #include "common.h"
 #include "player.h"
@@ -195,6 +196,7 @@ void dbus_metadata_watcher(struct metadata_bundle *argc) {
     break;
   default:
     debug(1, "This should never happen.");
+    strcpy(response, "Not Available");
   }
 
   th = shairport_sync_advanced_remote_control_get_playback_status(
@@ -334,7 +336,7 @@ void dbus_metadata_watcher(struct metadata_bundle *argc) {
   }
 
   if (argc->npi.songtime_in_microseconds.valid) {
-    GVariant *tracklength = g_variant_new("x", argc->npi.songtime_in_microseconds);
+    GVariant *tracklength = g_variant_new("x", argc->npi.songtime_in_microseconds.value);
     g_variant_builder_add(dict_builder, "{sv}", "mpris:length", tracklength);
   }
 
@@ -1000,7 +1002,11 @@ static gboolean on_handle_set_frame_position_update_interval(
     ShairportSync *skeleton, GDBusMethodInvocation *invocation, const gdouble seconds,
     __attribute__((unused)) gpointer user_data) {
   debug(1, ">> set frame position update interval to %.6f.", seconds);
+#ifdef CONFIG_METADATA
   config.metadata_progress_interval = seconds;
+#else
+  warn("Frame position update interval requires metadata support, which is not enabled.");
+#endif
   shairport_sync_complete_set_frame_position_update_interval(skeleton, invocation);
   return TRUE;
 }
@@ -1314,16 +1320,19 @@ static void on_dbus_name_lost(GDBusConnection *connection, const gchar *name,
     // Another instance of Shairport Sync owns the name. Rather than wait in the queue for it,
     // which would leave this instance without an interface until the other one exits, add this
     // instance's process ID to the name, e.g. "org.gnome.ShairportSync.i1234".
-    debug(1, "\"%s\" is already in use -- looking for \"%s\" instead.", name, pid_name);
-    g_bus_unown_name(ownerID);
+    debug(2, "could not acquire a Shairport Sync native D-Bus interface named \"%s\" on the %s bus. Trying \"%s\" instead.", name,
+         (dbus_bus_type == G_BUS_TYPE_SESSION) ? "session" : "system", pid_name);
+    // g_bus_unown_name(ownerID);
     ownerID = g_bus_own_name(dbus_bus_type, pid_name, G_BUS_NAME_OWNER_FLAGS_NONE,
                              on_dbus_bus_acquired, on_dbus_name_acquired, on_dbus_name_lost, NULL,
                              NULL);
     free(pid_name);
   } else {
-    warn("could not acquire a Shairport Sync native D-Bus interface \"%s\" on the %s bus.", name,
+    debug(2, "could not acquire a Shairport Sync native D-Bus interface \"%s\" on the %s bus.", name,
          (dbus_bus_type == G_BUS_TYPE_SESSION) ? "session" : "system");
-    ownerID = 0;
+    warn("could not acquire a Shairport Sync native D-Bus interface on the %s bus.",
+         (dbus_bus_type == G_BUS_TYPE_SESSION) ? "session" : "system");
+    // ownerID = 0;
   }
 }
 
@@ -1331,17 +1340,26 @@ int start_dbus_service() {
   dbus_name_acquired = 0;
 
   // set up default message bus
+#if defined(CONFIG_DBUS_INTERFACE) || defined(CONFIG_MPRIS_INTERFACE)
   if (config.dbus_default_message_bus == DBT_session)
     dbus_bus_type = G_BUS_TYPE_SESSION;
+#endif
 
   // look for explicit overrides
+#if defined(CONFIG_DBUS_INTERFACE)
   if (config.dbus_service_bus_type == DBT_system)
     dbus_bus_type = G_BUS_TYPE_SYSTEM;
   else if (config.dbus_service_bus_type == DBT_session)
     dbus_bus_type = G_BUS_TYPE_SESSION;
+#endif
+
+  const char *dbus_nametag = NULL;
+#if defined(CONFIG_DBUS_INTERFACE) || defined(CONFIG_MPRIS_INTERFACE)
+  dbus_nametag = config.dbus_nametag;
+#endif
 
   free(bus_name);
-  bus_name = dbus_bus_name("org.gnome.ShairportSync", config.dbus_nametag);
+  bus_name = dbus_bus_name("org.gnome.ShairportSync", dbus_nametag);
   debug(1, "Looking for a Shairport Sync native D-Bus interface \"%s\" on the %s bus.", bus_name,
         (dbus_bus_type == G_BUS_TYPE_SESSION) ? "session" : "system");
   ownerID = g_bus_own_name(dbus_bus_type, bus_name, G_BUS_NAME_OWNER_FLAGS_NONE,

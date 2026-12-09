@@ -48,7 +48,8 @@ static unsigned int bytes_per_frame = 0;
 char *pipename = NULL;
 char *default_pipe_name = "/tmp/shairport-sync-audio";
 
-static int prepare() {
+static int prepare()
+{
   int result = 0;
   // this will leave fd as -1 if a reader hasn't been attached to the pipe
   // we check that it's not a "real" error though. From the "man 2 open" page:
@@ -59,7 +60,8 @@ static int prepare() {
   // we check that it's not a "real" error. From the "man 2 open" page:
   // "ENXIO  O_NONBLOCK | O_WRONLY is set, the named file is a FIFO, and no process has the FIFO
   // open for reading." Which is okay.
-  if ((fd == -1) && (errno != ENXIO)) {
+  if ((fd == -1) && (errno != ENXIO))
+  {
     char errorstring[1024];
     strerror_r(errno, (char *)errorstring, sizeof(errorstring));
     debug(1, "audio_pipe start -- error %d (\"%s\") opening pipe: \"%s\".", errno,
@@ -73,37 +75,50 @@ static int prepare() {
 
 static int play(void *buf, int samples, __attribute__((unused)) int sample_type,
                 __attribute__((unused)) uint32_t timestamp,
-                __attribute__((unused)) uint64_t playtime) {
+                __attribute__((unused)) uint64_t playtime)
+{
   if (samples < 0)
     return -EINVAL;
   if ((samples > 0) && (buf == NULL))
     return -EINVAL;
-  if (bytes_per_frame == 0) {
+  if (bytes_per_frame == 0)
+  {
     debug(1, "pipe: bytes per frame not initialised before play()!");
     return -EINVAL;
   }
 
   // if the file is not open, try to open it.
   char errorstring[1024];
-  if (fd == -1) {
+  if (fd == -1)
+  {
     fd = try_to_open_pipe_for_writing(pipename);
   }
   // if it's got a reader, write to it.
-  if (fd >= 0) {
+  if (fd >= 0)
+  {
     size_t bytes_to_write = (size_t)samples * bytes_per_frame;
     size_t total_written = 0;
-    while (total_written < bytes_to_write) {
+    while (total_written < bytes_to_write)
+    {
       ssize_t rc = write(fd, (const uint8_t *)buf + total_written, bytes_to_write - total_written);
-      if (rc > 0) {
+      if (rc > 0)
+      {
         total_written += (size_t)rc;
-      } else if ((rc < 0) && ((errno == EINTR) || (errno == EAGAIN))) {
+      }
+      else if ((rc < 0) && ((errno == EINTR) || (errno == EAGAIN)))
+      {
         continue;
-      } else if ((rc < 0) && (errno == EPIPE)) {
+      }
+      else if ((rc < 0) && (errno == EPIPE))
+      {
         safe_socket_close(&fd);
         warned = 0;
         return -EPIPE;
-      } else {
-        if ((rc < 0) && (warned == 0)) {
+      }
+      else
+      {
+        if ((rc < 0) && (warned == 0))
+        {
           strerror_r(errno, (char *)errorstring, 1024);
           debug(1, "error %d writing to the pipe named \"%s\": \"%s\".", errno, pipename,
                 errorstring);
@@ -116,11 +131,13 @@ static int play(void *buf, int samples, __attribute__((unused)) int sample_type,
   return 0;
 }
 
-static void stop(void) {
+static void stop(void)
+{
   // Don't close the pipe just because a play session has stopped.
 }
 
-static int init(int argc, char **argv) {
+static int init(int argc, char **argv)
+{
   //  debug(1, "pipe init");
   //  const char *str;
   //  int value;
@@ -138,10 +155,12 @@ static int init(int argc, char **argv) {
 #else
   parse_audio_options("pipe", (1 << SPS_FORMAT_S16_LE), (1 << SPS_RATE_44100), (1 << 2));
 #endif
-  if (config.cfg != NULL) {
+  if (config.cfg != NULL)
+  {
     /* Get the Output Pipename. */
     const char *str;
-    if (config_lookup_non_empty_string(config.cfg, "pipe.name", &str)) {
+    if (config_lookup_non_empty_string(config.cfg, "pipe.name", &str))
+    {
       pipename = (char *)str;
     }
   }
@@ -171,22 +190,26 @@ static int init(int argc, char **argv) {
 
 static void deinit(void) { safe_socket_close(&fd); }
 
-static void help(void) {
+static void help(void)
+{
   printf("    Provide the pipe's pathname. The default is \"%s\".\n", default_pipe_name);
 }
 
-static int32_t get_configuration(unsigned int channels, unsigned int rate, unsigned int format) {
+static int32_t get_configuration(unsigned int channels, unsigned int rate, unsigned int format)
+{
   // use the standard format/rate/channel search to get a suitable configuration. No
   // check_configuration() method needs to be passed to search_for_suitable_configuration() because
   // it will always return a valid choice based on any settings and the defaults
   return search_for_suitable_configuration(channels, rate, format, NULL);
 }
 
-static int configure(int32_t requested_encoded_format, __attribute__((unused)) char **channel_map) {
+static int configure(int32_t requested_encoded_format, __attribute__((unused)) char **channel_map)
+{
   int response = 0;
   unsigned int bytes_per_sample =
       sps_format_sample_size(FORMAT_FROM_ENCODED_FORMAT(requested_encoded_format));
-  if (bytes_per_sample == 0) {
+  if (bytes_per_sample == 0)
+  {
     debug(1, "pipe: unknown output format.");
     bytes_per_sample = 4; // emergency hack
     response = -EINVAL;

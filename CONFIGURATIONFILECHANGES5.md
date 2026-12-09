@@ -33,7 +33,7 @@ The `alac_decoder` setting has changed:
 
 **New Buffer Setting:**
 
-* `audio_decoded_buffer_desired_length_in_seconds = 1.0` - (Advanced.) Controls the internal audio buffer size (AirPlay 2 only).
+* `audio_decoded_buffer_desired_length_in_seconds = 0.75` - (Advanced.) Controls the internal audio buffer size (AirPlay 2 only).
 
 ## Backend-Specific Changes
 

@@ -1,6 +1,20 @@
+#ifndef PAIR_INTERNAL_H
+#define PAIR_INTERNAL_H
+
 #include <stdint.h>
 #include <stdbool.h>
+#include <stdlib.h>
 #include <sodium.h>
+
+#if !defined(CONFIG_GCRYPT) && !defined(CONFIG_OPENSSL)
+#if defined(HAVE_CONFIG_H)
+#include "config.h"
+#elif defined(__has_include)
+#if __has_include("config.h")
+#include "config.h"
+#endif
+#endif
+#endif
 
 #include "pair.h"
 
@@ -286,29 +300,33 @@ __attribute__((unused)) static void bnum_modadd(bnum bn, bnum a, bnum b, bnum m)
 typedef BIGNUM* bnum;
 __attribute__((unused)) static void bnum_mul(bnum bn, bnum a, bnum b)
 {
-  // No error handling
   BN_CTX *ctx = BN_CTX_new();
+  if (!ctx)
+    abort();
   BN_mul(bn, a, b, ctx);
   BN_CTX_free(ctx);
 }
 __attribute__((unused)) static void bnum_mod(bnum bn, bnum a, bnum b)
 {
-  // No error handling
   BN_CTX *ctx = BN_CTX_new();
+  if (!ctx)
+    abort();
   BN_mod(bn, a, b, ctx);
   BN_CTX_free(ctx);
 }
 __attribute__((unused)) static void bnum_modexp(bnum bn, bnum y, bnum q, bnum p)
 {
-  // No error handling
   BN_CTX *ctx = BN_CTX_new();
+  if (!ctx)
+    abort();
   BN_mod_exp(bn, y, q, p, ctx);
   BN_CTX_free(ctx);
 }
 __attribute__((unused)) static void bnum_modadd(bnum bn, bnum a, bnum b, bnum m)
 {
-  // No error handling
   BN_CTX *ctx = BN_CTX_new();
+  if (!ctx)
+    abort();
   BN_mod_add(bn, a, b, m, ctx);
   BN_CTX_free(ctx);
 }
@@ -338,12 +356,7 @@ enum hash_alg
 #endif
 
 #if CONFIG_OPENSSL
-typedef union
-{
-  SHA_CTX    sha;
-  SHA256_CTX sha256;
-  SHA512_CTX sha512;
-} HashCTX;
+typedef EVP_MD_CTX *HashCTX;
 #elif CONFIG_GCRYPT
 typedef gcry_md_hd_t HashCTX;
 #endif
@@ -387,4 +400,6 @@ hexdump(const char *msg, uint8_t *mem, size_t len);
 
 void
 bnum_dump(const char *msg, bnum n);
+#endif
+
 #endif

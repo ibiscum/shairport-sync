@@ -223,7 +223,7 @@ When you are finished running Shairport Sync, use Control-C it to stop it.
 
 ## 5. Enable and Start Service
 ### Linux
-If your system uses either PipeWire or PulseAudio as sound servers (most "desktop" Linuxes use one or the other), Shairport Sync must be started as a user service. This is because the PipeWire or PulseAudio services – needed by Shairport Sync – are user services themselves, and they must be running before Shairport Sync starts. That implies that Shairport Sync must be started as a user service.
+If your system uses either PipeWire or PulseAudio as sound servers (most "desktop" Linuxes use one or the other), Shairport Sync must be started as a user service. This is because the PipeWire or PulseAudio services – needed by Shairport Sync – are user services themselves, and they must be running before Shairport Sync starts. That implies that Shairport Sync must be started as a user service and should not be installed as a system service.
 
 #### Checking for PipeWire or PulseAudio
 If PipeWire is installed and running, the following command should return status information, as follows:
@@ -252,7 +252,7 @@ $ sh user-service-install.sh
 ```
 This will run a few checks, install a user startup script and start Shairport Sync immediately. (Run `$ sh user-service-install.sh --dry-run` initially if you prefer...)
 
-For a short PipeWire-focused user-service checklist (including boot-time start using lingering), see [User Service Setup (PipeWire)](documents/PipeWire-Audio-Backend-Flow.md#user-service-setup-pipewire).
+For a short PipeWire-focused user-service checklist (including boot-time start using lingering), see [User Service Setup (PipeWire)](docs/PipeWire-Audio-Backend-Flow.md#user-service-setup-pipewire).
 
 To view logs when running Shairport Sync as a user service:
 ```
@@ -440,4 +440,4 @@ At this point, you should have a basic functioning Shairport Sync installation. 
 #### Configuration Sample File
 When you run `# make install`, a configuration file is installed if one doesn't already exist. Additionally, a sample configuration file called `shairport-sync.conf.sample` is _always_ installed. This contains all the setting groups and all the settings available, commented out so that default values are used. The file contains explanations of the settings, useful hints and suggestions. The configuration file and the sample configuration file are installed in the `sysconfdir` you specified at the `./configure...` step above.
 
-Please take a look at [Advanced Topics](documents/Advanced Topics/README.md) for some ideas about what else you can do to enhance the operation of Shairport Sync. For example, you can adjust synchronization to compensate for delays in your system.
+Please take a look at [Advanced Topics](docs/Advanced-Topics/README.md) for some ideas about what else you can do to enhance the operation of Shairport Sync. For example, you can adjust synchronization to compensate for delays in your system.

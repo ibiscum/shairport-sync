@@ -19,8 +19,8 @@
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 // ==================================================================================
 
-#ifndef _AUDIOFFT_H
-#define _AUDIOFFT_H
+#ifndef AUDIOFFT_H
+#define AUDIOFFT_H
 
 /**
  * AudioFFT provides real-to-complex/complex-to-real FFT routines.
