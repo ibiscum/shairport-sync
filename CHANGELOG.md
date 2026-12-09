@@ -103,6 +103,29 @@
   - Fixed setup/verify wrapper success handling for terminal states that consume input but intentionally produce no outbound message.
   - Added pair-type bounds validation across public API entry points to reject invalid enum values safely.
   - Added explicit OOM guards in hash/bignum helper buffer allocations to avoid null-pointer dereferences.
+- `pair_ap/server-example.c`
+  - Added missing `<netdb.h>` include so `struct addrinfo` and `getaddrinfo` APIs are declared.
+  - Defined `_POSIX_C_SOURCE=200809L` in the example source so POSIX networking declarations are visible in strict C analysis/compile modes.
+  - Updated cipher-context creation to supply the required dynamic salt suffix argument.
+  - Fixed RTSP parser index-boundary handling to avoid out-of-bounds access when parsing short/incomplete lines.
+  - Made encrypted-read processing fail fast on decryption errors instead of continuing with invalid data.
+  - Fixed connection cleanup to release verify contexts and avoid per-connection verify-context leaks.
+  - Added missing allocation checks in pairing-add and accepted-connection setup paths, with safe cleanup on failure.
+- `pair_ap/client-example.c`
+  - Updated cipher-context creation to supply the required dynamic salt suffix argument.
+- `pair_ap/evrtsp/evrtsp.h`, `pair_ap/evrtsp/rtsp.c`
+  - Replaced the reserved `evrtsp.h` include guard with a non-reserved macro name.
+  - Switched Windows guard usage in `evrtsp.h` to `_WIN32`.
+  - Updated public peer/local-port API parameters from non-standard `u_short *` to `uint16_t *`.
+- `pair_ap/evrtsp/rtsp-internal.h`, `pair_ap/evrtsp/rtsp.c`
+  - Replaced the reserved internal-header include guard with a non-reserved macro name.
+  - Updated internal port fields/prototypes from non-standard `u_short` to `uint16_t`.
+  - Aligned parse-function prototypes to return `enum message_read_status`, matching their implementations.
+- `pair_ap/evrtsp/log.h`
+  - Replaced the reserved include guard with a non-reserved macro name.
+  - Added `extern "C"` guards for C++ compatibility of exported logging declarations.
+- `.vscode/c_cpp_properties.json`
+  - Added explicit GCC IntelliSense configuration and system include paths (including Event2/aarch64) plus required defines so editor include resolution works for `pair_ap` sources such as `server-example.c`.
 - `tests/test_pair_api_regression.c`, `tests/Makefile.am`
   - Added regression coverage for setup/verify wrapper state handling and invalid pair-type rejection in public API entry points.
 - `tests/test_pair_tlv_regression.c`, `tests/Makefile.am`

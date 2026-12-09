@@ -10,11 +10,12 @@
  * need to know about these.
  */
 
-#ifndef _RTSP_H_
-#define _RTSP_H_
+#ifndef EVRTSP_INTERNAL_H
+#define EVRTSP_INTERNAL_H
 
 #include <event2/buffer.h>
 #include <event2/event_struct.h>
+#include <stdint.h>
 
 #define RTSP_CONNECT_TIMEOUT	5
 #define RTSP_WRITE_TIMEOUT	30
@@ -63,11 +64,11 @@ struct evrtsp_connection {
 	struct evbuffer *output_buffer;
 	
 	char *bind_address;		/* address to use for binding the src */
-	u_short bind_port;		/* local port for binding the src */
+	uint16_t bind_port;		/* local port for binding the src */
 
 	char *address;			/* address to connect to */
 	int family;
-	u_short port;
+	uint16_t port;
 
 	int flags;
 #define EVRTSP_CON_CLOSEDETECT  0x0004  /* detecting if persistent close */
@@ -101,10 +102,10 @@ int evrtsp_connection_connect(struct evrtsp_connection *);
 void evrtsp_connection_fail(struct evrtsp_connection *,
     enum evrtsp_connection_error error);
 
-int evrtsp_hostportfile(char *, char **, u_short *, char **);
+int evrtsp_hostportfile(char *, char **, uint16_t *, char **);
 
-int evrtsp_parse_firstline(struct evrtsp_request *, struct evbuffer*);
-int evrtsp_parse_headers(struct evrtsp_request *, struct evbuffer*);
+enum message_read_status evrtsp_parse_firstline(struct evrtsp_request *, struct evbuffer*);
+enum message_read_status evrtsp_parse_headers(struct evrtsp_request *, struct evbuffer*);
 
 void evrtsp_start_read(struct evrtsp_connection *);
 void evrtsp_make_header(struct evrtsp_connection *, struct evrtsp_request *);
@@ -112,4 +113,4 @@ void evrtsp_make_header(struct evrtsp_connection *, struct evrtsp_request *);
 void evrtsp_write_buffer(struct evrtsp_connection *,
     void (*)(struct evrtsp_connection *, void *), void *);
 
-#endif /* _RTSP_H */
+#endif /* EVRTSP_INTERNAL_H */

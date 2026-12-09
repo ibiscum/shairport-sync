@@ -1,3 +1,8 @@
+// Ensure POSIX networking and strdup declarations are available under strict C modes.
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 /*
  *
  * The MIT License (MIT)
@@ -27,6 +32,7 @@
 #include <string.h>
 #include <inttypes.h>
 #include <unistd.h>
+#include <netdb.h>
 
 #include <assert.h>
 
@@ -88,6 +94,7 @@ connection_free(struct connection_ctx *conn_ctx)
 
   evbuffer_free(conn_ctx->pending);
   pair_setup_free(conn_ctx->setup_ctx);
+  pair_verify_free(conn_ctx->verify_ctx);
   pair_cipher_free(conn_ctx->cipher_ctx);
 
   free(conn_ctx);
@@ -118,12 +125,17 @@ response_create_from_raw(struct evbuffer *response, uint8_t *body, size_t body_l
 static int
 encryption_enable(struct connection_ctx *conn_ctx, const uint8_t *shared_secret, size_t shared_secret_len)
 {
-  conn_ctx->cipher_ctx = pair_cipher_new(PAIR_SERVER_HOMEKIT, 2, shared_secret, shared_secret_len);
-  if (!conn_ctx->cipher_ctx)
+  struct pair_cipher_context *new_ctx;
+
+  new_ctx = pair_cipher_new(PAIR_SERVER_HOMEKIT, 2, shared_secret, shared_secret_len, "");
+  if (!new_ctx)
     {
       printf("Error setting up ciphering\n");
       return -1;
     }
+
+  pair_cipher_free(conn_ctx->cipher_ctx);
+  conn_ctx->cipher_ctx = new_ctx;
 
   return 0;
 }
@@ -208,6 +220,12 @@ pairing_add_cb(uint8_t public_key[32], const char *device_id, void *cb_arg)
     }
 
   pairing = calloc(1, sizeof(struct pairings));
+  if (!pairing)
+    {
+      printf("Error allocating pairing record\n");
+      return -1;
+    }
+
   snprintf(pairing->device_id, sizeof(pairing->device_id), "%s", device_id);
   memcpy(pairing->public_key, public_key, sizeof(pairing->public_key));
 
@@ -493,15 +511,15 @@ static int
 rtsp_parse(struct rtsp_msg *msg, uint8_t *in, size_t in_len)
 {
   char *line;
-  int i;
+  size_t i;
 
   line = (char *)in;
   for (i = 0; i < in_len; i++)
     {
-      if (in[i] != '\n' && in[i - 1] != '\r')
+      if (in[i] != '\n')
 	continue;
 
-      if (in[i - 2] == '\n' && in[i - 3] == '\r')
+      if (i >= 3 && in[i - 1] == '\r' && in[i - 2] == '\n' && in[i - 3] == '\r')
 	{
 	  msg->bodylen = in_len - (i + 1);
 	  if (msg->bodylen != msg->content_length)
@@ -515,6 +533,9 @@ rtsp_parse(struct rtsp_msg *msg, uint8_t *in, size_t in_len)
 
 	  break;
 	}
+
+      if (i < 1 || in[i - 1] != '\r')
+        continue;
 
       in[i - 1] = '\0';
 
@@ -559,7 +580,10 @@ in_read_cb(struct bufferevent *bev, void *arg)
 
   if (conn_ctx->pair_completed)
     {
-      buffer_decrypt(conn_ctx->pending, input, conn_ctx);
+      if (buffer_decrypt(conn_ctx->pending, input, conn_ctx) < 0)
+        {
+          goto error;
+        }
     }
   else
     {
@@ -616,8 +640,28 @@ in_accept_cb(struct evconnlistener *listener, evutil_socket_t sock, struct socka
   struct bufferevent *bev = bufferevent_socket_new(base, sock, BEV_OPT_CLOSE_ON_FREE);
   struct connection_ctx *conn_ctx;
 
+  if (!bev)
+    {
+      printf("Could not create bufferevent for accepted connection\n");
+      close(sock);
+      return;
+    }
+
   conn_ctx = calloc(1, sizeof(struct connection_ctx));
+  if (!conn_ctx)
+    {
+      printf("Could not allocate connection context\n");
+      bufferevent_free(bev);
+      return;
+    }
   conn_ctx->pending = evbuffer_new();
+  if (!conn_ctx->pending)
+    {
+      printf("Could not allocate pending buffer\n");
+      connection_free(conn_ctx);
+      bufferevent_free(bev);
+      return;
+    }
 
   bufferevent_setcb(bev, in_read_cb, NULL, in_event_cb, conn_ctx);
   bufferevent_enable(bev, EV_READ | EV_WRITE);
