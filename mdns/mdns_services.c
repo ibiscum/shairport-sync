@@ -31,6 +31,7 @@
 
 
 #include "mdns_services.h"
+#include "mdns.h"
 
 #include <inttypes.h>
 #include <stdarg.h>
@@ -160,6 +161,8 @@ int mdns_build_airplay_record(mdns_service_record *r, const char *instance, uint
 
 int mdns_update_service_records(const rtsp_conn_info *conn) {
   mdns_service_record raop;
+  const char *raop_txt[MDNS_MAX_KV + 1];
+  char **legacy_primary_txt = NULL;
   // first, build the ap1 service name
   char *ap1_service_name = alloca(strlen(config.service_name) + 14);
   char *p = ap1_service_name;
@@ -176,12 +179,22 @@ int mdns_update_service_records(const rtsp_conn_info *conn) {
 #ifdef CONFIG_AIRPLAY_2
   mdns_service_record airplay;
   memset(&airplay, 0, sizeof airplay);
+  const char *airplay_txt[MDNS_MAX_KV + 1];
+  char **legacy_secondary_txt = NULL;
   int want_airplay = (config.service_type == APST_airplay2);
-  if (want_airplay)
+  if (want_airplay) {
     TRY(mdns_build_airplay_record(&airplay, config.service_name, config.port, conn));
+    if (mdns_record_to_strv(&airplay, airplay_txt, MDNS_MAX_KV + 1) < 0)
+      return MDNS_ERR_INVALID;
+    legacy_secondary_txt = (char **)airplay_txt;
+  }
 #else
   (void)conn;
 #endif
+
+  if (mdns_record_to_strv(&raop, raop_txt, MDNS_MAX_KV + 1) < 0)
+    return MDNS_ERR_INVALID;
+  legacy_primary_txt = (char **)raop_txt;
 
   /* Everything has been built successfully; now change the registry. */
   int rc = mdns_registry_put(&raop, NULL);
@@ -196,6 +209,12 @@ int mdns_update_service_records(const rtsp_conn_info *conn) {
   } else {
     (void)mdns_registry_remove("_airplay._tcp"); /* not advertised in this mode */
   }
+#endif
+
+#ifdef CONFIG_AIRPLAY_2
+  mdns_update(legacy_primary_txt, want_airplay ? legacy_secondary_txt : NULL);
+#else
+  mdns_update(legacy_primary_txt, NULL);
 #endif
   return MDNS_OK;
 }

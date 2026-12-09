@@ -3,6 +3,15 @@
 ## Unreleased
 
 ### Fixed
+- `mdns/mdns_avahi.c`, `mdns/mdns_services.c`
+  - Fixed Avahi startup advertisement failures (`avahi_entry_group_commit -52` / `AVAHI_ERR_IS_EMPTY`) by always registering the RAOP service entry (and AirPlay 2 entry when AP2 mode is active), even before TXT lists are populated.
+  - Restored legacy backend TXT update propagation by emitting `mdns_update(...)` from `mdns_update_service_records(...)` using generated `_raop._tcp` / `_airplay._tcp` TXT arrays.
+- `tests/test_mdns_avahi_regression.c`
+  - Added regression coverage asserting that `mdns_register(..., NULL, NULL)` still publishes both service entries in AirPlay 2 mode.
+- `mdns/mdns_avahi.c`
+  - Fixed Avahi registration to handle `NULL`/empty TXT-record arrays safely instead of passing them to `avahi_string_list_new_from_array`, which could abort with `Assertion 'array' failed`.
+- `tests/test_mdns_avahi_regression.c`
+  - Added regression coverage for Avahi registration with `NULL` primary and secondary TXT arrays.
 - `pair_ap/pair.c`, `pair_ap/pair-internal.h`
   - Replaced deprecated OpenSSL SHA streaming calls with EVP digest contexts, freeing each context after finalisation and failing explicitly on EVP errors rather than using invalid pairing hashes.
   - Added digest regression coverage for all five SHA algorithms, empty input, split updates, and context reuse. Bumped the patch version to 5.6.4.
