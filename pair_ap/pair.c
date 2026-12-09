@@ -78,16 +78,29 @@ int
 hash_init(enum hash_alg alg, HashCTX *c)
 {
 #if CONFIG_OPENSSL
+  const EVP_MD *md;
+
   switch (alg)
     {
-      case HASH_SHA1  : return SHA1_Init(&c->sha);
-      case HASH_SHA224: return SHA224_Init(&c->sha256);
-      case HASH_SHA256: return SHA256_Init(&c->sha256);
-      case HASH_SHA384: return SHA384_Init(&c->sha512);
-      case HASH_SHA512: return SHA512_Init(&c->sha512);
+      case HASH_SHA1  : md = EVP_sha1(); break;
+      case HASH_SHA224: md = EVP_sha224(); break;
+      case HASH_SHA256: md = EVP_sha256(); break;
+      case HASH_SHA384: md = EVP_sha384(); break;
+      case HASH_SHA512: md = EVP_sha512(); break;
       default:
         return -1;
     };
+
+  *c = EVP_MD_CTX_new();
+  if (!*c || EVP_DigestInit_ex(*c, md, NULL) != 1)
+    {
+      EVP_MD_CTX_free(*c);
+      *c = NULL;
+      fprintf(stderr, "Could not initialise pairing hash context\n");
+      abort();
+    }
+
+  return 1;
 #elif CONFIG_GCRYPT
   gcry_error_t err;
 
@@ -104,16 +117,16 @@ int
 hash_update(__attribute__((unused)) enum hash_alg alg, HashCTX *c, const void *data, size_t len)
 {
 #if CONFIG_OPENSSL
-  switch (alg)
+  if (hash_length(alg) < 0)
+    return -1;
+
+  if (EVP_DigestUpdate(*c, data, len) != 1)
     {
-      case HASH_SHA1  : return SHA1_Update(&c->sha, data, len);
-      case HASH_SHA224: return SHA224_Update(&c->sha256, data, len);
-      case HASH_SHA256: return SHA256_Update(&c->sha256, data, len);
-      case HASH_SHA384: return SHA384_Update(&c->sha512, data, len);
-      case HASH_SHA512: return SHA512_Update(&c->sha512, data, len);
-      default:
-        return -1;
-    };
+      fprintf(stderr, "Could not update pairing hash context\n");
+      abort();
+    }
+
+  return 1;
 #elif CONFIG_GCRYPT
   gcry_md_write(*c, data, len);
   return 0;
@@ -124,16 +137,21 @@ int
 hash_final(enum hash_alg alg, HashCTX *c, unsigned char *md)
 {
 #if CONFIG_OPENSSL
-  switch (alg)
+  int ret;
+
+  if (hash_length(alg) < 0)
+    return -1;
+
+  ret = EVP_DigestFinal_ex(*c, md, NULL);
+  EVP_MD_CTX_free(*c);
+  *c = NULL;
+  if (ret != 1)
     {
-      case HASH_SHA1  : return SHA1_Final(md, &c->sha);
-      case HASH_SHA224: return SHA224_Final(md, &c->sha256);
-      case HASH_SHA256: return SHA256_Final(md, &c->sha256);
-      case HASH_SHA384: return SHA384_Final(md, &c->sha512);
-      case HASH_SHA512: return SHA512_Final(md, &c->sha512);
-      default:
-        return -1;
-    };
+      fprintf(stderr, "Could not finalise pairing hash context\n");
+      abort();
+    }
+
+  return 1;
 #elif CONFIG_GCRYPT
   unsigned char *buf = gcry_md_read(*c, alg);
   if (!buf)

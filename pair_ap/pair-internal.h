@@ -356,12 +356,7 @@ enum hash_alg
 #endif
 
 #if CONFIG_OPENSSL
-typedef union
-{
-  SHA_CTX    sha;
-  SHA256_CTX sha256;
-  SHA512_CTX sha512;
-} HashCTX;
+typedef EVP_MD_CTX *HashCTX;
 #elif CONFIG_GCRYPT
 typedef gcry_md_hd_t HashCTX;
 #endif

@@ -391,7 +391,7 @@ test_tinyhttp_parser_regression_SOURCES = \
 test_tinyhttp_parser_regression_LDFLAGS = -pthread
 test_tinyhttp_parser_regression_LDADD = $(CMOCKA_LIBS)
 
-test_pair_api_regression_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
+test_pair_api_regression_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread -Werror=deprecated-declarations
 test_pair_api_regression_SOURCES = \
 	test_pair_api_regression.c \
 	$(top_srcdir)/pair_ap/pair.c

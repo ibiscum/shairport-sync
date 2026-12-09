@@ -301,6 +301,66 @@ static void test_invalid_pair_type_rejected(void **state) {
   pair_public_key_get(invalid_type, NULL, NULL);
 }
 
+static void test_hash_streaming_matches_known_digests(void **state) {
+  static const struct {
+    enum hash_alg alg;
+    const char *abc;
+    const char *empty;
+  } vectors[] = {
+      {HASH_SHA1,
+       "a9993e364706816aba3e25717850c26c9cd0d89d",
+       "da39a3ee5e6b4b0d3255bfef95601890afd80709"},
+      {HASH_SHA224,
+       "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7",
+       "d14a028c2a3a2bc9476102bb288234c415a2b01f828ea62ac5b3e42f"},
+      {HASH_SHA256,
+       "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+      {HASH_SHA384,
+       "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed"
+       "8086072ba1e7cc2358baeca134c825a7",
+       "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da2"
+       "74edebfe76f65fbd51ad2f14898b95b"},
+      {HASH_SHA512,
+       "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2"
+       "192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
+       "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce"
+       "47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e"},
+  };
+  (void)state;
+
+  for (size_t i = 0; i < sizeof(vectors) / sizeof(vectors[0]); ++i) {
+    HashCTX ctx;
+    unsigned char digest[SHA512_DIGEST_LENGTH];
+    char hex[2 * SHA512_DIGEST_LENGTH + 1];
+    int len = hash_length(vectors[i].alg);
+#if CONFIG_OPENSSL
+    const int success = 1;
+#else
+    const int success = 0;
+#endif
+
+    assert_int_equal(hash_init(vectors[i].alg, &ctx), success);
+    assert_int_equal(hash_update(vectors[i].alg, &ctx, "a", 1), success);
+    assert_int_equal(hash_update(vectors[i].alg, &ctx, "", 0), success);
+    assert_int_equal(hash_update(vectors[i].alg, &ctx, "bc", 2), success);
+    assert_int_equal(hash_final(vectors[i].alg, &ctx, digest), success);
+    sodium_bin2hex(hex, sizeof(hex), digest, len);
+    assert_string_equal(hex, vectors[i].abc);
+
+    assert_int_equal(hash_init(vectors[i].alg, &ctx), success);
+    assert_int_equal(hash_final(vectors[i].alg, &ctx, digest), success);
+    sodium_bin2hex(hex, sizeof(hex), digest, len);
+    assert_string_equal(hex, vectors[i].empty);
+
+    assert_int_equal(hash_ab(vectors[i].alg, digest,
+                             (const unsigned char *)"a", 1,
+                             (const unsigned char *)"bc", 2), success);
+    sodium_bin2hex(hex, sizeof(hex), digest, len);
+    assert_string_equal(hex, vectors[i].abc);
+  }
+}
+
 int main(void) {
   const struct CMUnitTest tests[] = {
       cmocka_unit_test(test_pair_setup_state0_returns_request),
@@ -308,6 +368,7 @@ int main(void) {
       cmocka_unit_test(test_pair_verify_state0_returns_request),
       cmocka_unit_test(test_pair_verify_terminal_state_returns_success_without_output),
       cmocka_unit_test(test_invalid_pair_type_rejected),
+      cmocka_unit_test(test_hash_streaming_matches_known_digests),
   };
 
   return cmocka_run_group_tests(tests, NULL, NULL);

@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- `pair_ap/pair.c`, `pair_ap/pair-internal.h`
+  - Replaced deprecated OpenSSL SHA streaming calls with EVP digest contexts, freeing each context after finalisation and failing explicitly on EVP errors rather than using invalid pairing hashes.
+  - Added digest regression coverage for all five SHA algorithms, empty input, split updates, and context reuse. Bumped the patch version to 5.6.4.
 - `ChangeLog`
   - Added an Automake-compatibility `ChangeLog` placeholder file so GNU-strict autotools regeneration succeeds (`missing automake-1.17 --gnu` no longer fails on a missing required file).
 - `rtsp.c`
