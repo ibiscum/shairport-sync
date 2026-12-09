@@ -20,6 +20,13 @@
   - Restored the metadata backend to the branch-compatible `mdns_register/mdns_update/mdns_unregister` interface, fixing compile failures from mixed backend API shapes (`mdns_start/mdns_publish/mdns_unpublish` vs current header contract).
 - `ap2_event_receiver.h`
   - Added the missing public declaration for `ap2_event_port_post_command_stream(...)`, fixing implicit-declaration/conflicting-type build failures in AP2 code paths.
+- `mdns/mdns.c`
+  - Removed an unnecessary `<memory.h>` include.
+  - Clarified `mdns_init()` as an intentional no-op.
+  - Added defensive null checks for backend `mdns_register`/`mdns_unregister` function pointers with explicit warnings/debug logging.
+- `mdns/mdns.h`
+  - Replaced reserved include-guard naming with a non-reserved guard macro (`MDNS_H`).
+  - Updated stale backend interface documentation comments to match the current `mdns_register/mdns_update/mdns_unregister` API shape.
 - `tests/test_tinysvcmdns_harness.h`
   - Reused the shared debug definitions to avoid macro redefinition warnings in test builds.
 - `mdns/tinysvcmdns/tinysvcmdns.c`

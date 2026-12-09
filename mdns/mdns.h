@@ -1,5 +1,5 @@
-#ifndef _MDNS_H
-#define _MDNS_H
+#ifndef MDNS_H
+#define MDNS_H
 
 #include "mdns_registry.h"
 #include "player.h"
@@ -15,16 +15,15 @@ void mdns_dacp_monitor_set_id(const char *dacp_id);
 
 void mdns_ls_backends(void);
 
-/* A backend is driven by the mDNS registry (see mdns_registry.h): mdns_register()
- * calls mdns_start() and then installs mdns_publish / mdns_unpublish as the
- * registry's publisher, so records already in the registry are replayed to it.
+/* A backend receives a registration request from mdns_register(), with AP1/AP2
+ * service names, port and initial TXT records, and may update those records
+ * later via mdns_update().
  *
- *   mdns_start    -- bring up the mDNS machinery; return >= 0 on success.
- *   mdns_publish  -- a record was added or its content changed.
- *   mdns_unpublish-- a record was removed.
- *   mdns_stop     -- called last, after every record has been unpublished
- *                    and the publisher removed. May be NULL.
- * Note that some backends can not update or unpublish a published service.
+ *   mdns_register   -- start/register backend state; return >= 0 on success.
+ *   mdns_update     -- apply TXT-record updates for active services.
+ *   mdns_unregister -- stop/unregister backend state.
+ *
+ * DACP monitor callbacks are optional.
  */
 typedef struct {
   const char *name;
@@ -50,4 +49,4 @@ typedef struct {
       "sr=44100", "da=true", "sv=false", "et=0,1", "ek=1", "cn=0,1", "ch=2", "txtvers=1",          \
       config.password ? "pw=true" : "pw=false"
 
-#endif // _MDNS_H
+#endif // MDNS_H

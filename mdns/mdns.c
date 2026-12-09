@@ -27,14 +27,13 @@
 
 #include "mdns.h"
 #include "common.h"
-#include <memory.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "mdns_registry.h"
 
 
-// there'll probably be a different init for each backend type... but initially just one.
+// Intentionally a no-op for now; backend-specific setup happens in mdns_register.
 void mdns_init() {
 }
 
@@ -121,6 +120,10 @@ void mdns_register(char **txt_records, char **secondary_txt_records) {
         continue;
 
       backend_found = 1;
+      if ((*b)->mdns_register == NULL) {
+        warn("mDNS backend \"%s\" has no register function.", (*b)->name);
+        break;
+      }
       int rc = (*b)->mdns_register(ap1_service_name, config.service_name, config.port, txt_records,
                                    secondary_txt_records);
       if (rc >= 0) {
@@ -136,6 +139,10 @@ void mdns_register(char **txt_records, char **secondary_txt_records) {
   } else {
     // Default -- pick the first backend that registers successfully.
     for (b = mdns_backends; *b; b++) {
+      if ((*b)->mdns_register == NULL) {
+        debug(1, "mDNS backend \"%s\" has no register function.", (*b)->name);
+        continue;
+      }
       int rc = (*b)->mdns_register(ap1_service_name, config.service_name, config.port, txt_records,
                                    secondary_txt_records);
       if (rc >= 0) {
@@ -166,7 +173,10 @@ void mdns_update(char **txt_records, char **secondary_txt_records) {
 void mdns_unregister(void) {
   if (config.mdns && mdns_backend_is_known(config.mdns)) {
     mdns_dacp_monitor_stop();
-    config.mdns->mdns_unregister();
+    if (config.mdns->mdns_unregister)
+      config.mdns->mdns_unregister();
+    else
+      warn("mDNS backend \"%s\" has no unregister function.", config.mdns->name);
   } else if (config.mdns) {
     warn("Ignoring stale mDNS backend pointer while unregistering.");
   }
