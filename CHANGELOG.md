@@ -165,6 +165,11 @@
   - `docs/Shairport-Main-Flow.md`
   - `docs/README.md`
   - `ADDINGTOHOME.md`
+- Added `docs/Friendly-Fork.md` runbook documenting reusable friendly-fork setup:
+  upstream fetch-only safety, push-blocking safeguards, downstream version suffix policy,
+  and clear version bump rules for upstream syncs vs downstream-only releases.
+- `README.md`
+  - Added a friendly-fork semantic versioning policy documenting downstream suffix format and clear increment rules for upstream syncs vs downstream-only releases.
   - `AIRPLAY2.md`
   - `BUILD.md`
   - `CARINSTALL.md`
