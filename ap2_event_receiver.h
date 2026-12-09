@@ -6,6 +6,7 @@
 ssize_t ap2_event_port_send_message(rtsp_conn_info *conn, char *data, size_t data_length);
 #ifdef CONFIG_AIRPLAY_2
 ssize_t ap2_event_port_post_command(rtsp_conn_info *conn, plist_t command);
+ssize_t ap2_event_port_post_command_stream(rtsp_conn_info *conn, plist_t command, int stream_id);
 #else
 ssize_t ap2_event_port_post_command(rtsp_conn_info *conn, const void *command);
 #endif

@@ -3,6 +3,23 @@
 ## Unreleased
 
 ### Fixed
+- `ChangeLog`
+  - Added an Automake-compatibility `ChangeLog` placeholder file so GNU-strict autotools regeneration succeeds (`missing automake-1.17 --gnu` no longer fails on a missing required file).
+- `rtsp.c`
+  - Removed an accidentally duplicated `handle_announce` parsing block that left the function structurally inconsistent after merge integration, which in turn triggered spurious `-Wunused-function` warnings for `handle_announce` and `rtsp_listen_loop`.
+  - Updated `mdns_register` call site to the current signature (`mdns_register(NULL, NULL)`).
+- `mdns/mdns.c`
+  - Repaired merge-damaged `mdns_register` implementation by removing the duplicate conflicting function body and restoring a single `mdns_register(char **, char **)` flow.
+  - Restored AP1 service-name construction and backend selection/register fallback logic, fixing undeclared-symbol and conflicting-signature build errors in `mdns_register`.
+- `mdns/mdns_avahi.c`
+  - Restored the merge-damaged Avahi backend implementation to the working register/update/unregister flow used by this branch, fixing broken function boundaries, missing state declarations, and invalid backend field wiring.
+  - Removed compile failures in the Avahi regression build path (`test_mdns_avahi_regression`) caused by mixed/partial old-vs-new backend code.
+- `mdns/mdns.h`
+  - Restored `MDNS_RECORD_WITHOUT_METADATA` and `MDNS_RECORD_WITH_METADATA` macro definitions used by legacy backend/test contract compilation paths, fixing `test_mdns_header_api_contract` build failures.
+- `mdns/mdns_metadata.c`
+  - Restored the metadata backend to the branch-compatible `mdns_register/mdns_update/mdns_unregister` interface, fixing compile failures from mixed backend API shapes (`mdns_start/mdns_publish/mdns_unpublish` vs current header contract).
+- `ap2_event_receiver.h`
+  - Added the missing public declaration for `ap2_event_port_post_command_stream(...)`, fixing implicit-declaration/conflicting-type build failures in AP2 code paths.
 - `tests/test_tinysvcmdns_harness.h`
   - Reused the shared debug definitions to avoid macro redefinition warnings in test builds.
 - `mdns/tinysvcmdns/tinysvcmdns.c`

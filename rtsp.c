@@ -3728,96 +3728,7 @@ static void handle_announce(rtsp_conn_info *conn, rtsp_message *req, rtsp_messag
         debug(1, "AudioMediaInfo: \"%s\".", obf);
       }
       */
-  
-  #ifdef CONFIG_AIRPLAY_2
-      // In AirPlay 2, an ANNOUNCE signifies the start of an AirPlay 1 session.
-      debug(4, "Connection %d: %s connection from %s:%u to self at %s:%u.", conn->connection_number,
-            get_category_string(conn->airplay_stream_category), conn->client_ip_string,
-            conn->client_rtsp_port, conn->self_ip_string, conn->self_rtsp_port);
-      conn->airplay_type = ap_1;
-      conn->timing_type = ts_ntp;
-      conn->type = 96; // this is the AirPlay 2 code for Realtime Audio -- not sure it's right
-  #endif
-  
-  #ifdef CONFIG_METADATA
-      send_ssnc_metadata('conn', conn->client_ip_string, strlen(conn->client_ip_string), 1);
-      send_ssnc_metadata('clip', conn->client_ip_string, strlen(conn->client_ip_string), 1);
-      send_ssnc_metadata('svip', conn->self_ip_string, strlen(conn->self_ip_string), 1);
-  #endif
-  
-      conn->stream.type = ast_unknown;
-      resp->respcode = 200; // presumed OK
-      char *pssid = NULL;
-      char *paesiv = NULL;
-      char *prsaaeskey = NULL;
-      char *pfmtp = NULL;
-      char *pminlatency = NULL;
-      char *pmaxlatency = NULL;
-      //    char *pAudioMediaInfo = NULL;
-      char *pUncompressedCDAudio = NULL;
-      char *cp = req->content;
-      int cp_left = req->contentlength;
-      char *next;
-      while (cp_left && cp) {
-        next = nextline(cp, cp_left);
-        cp_left -= next - cp;
-  
-        if (!strncmp(cp, "a=rtpmap:96 L16/44100/2", strlen("a=rtpmap:96 L16/44100/2")))
-          pUncompressedCDAudio = cp + strlen("a=rtpmap:96 L16/44100/2");
-  
-        //      if (!strncmp(cp, "m=audio", strlen("m=audio")))
-        //        pAudioMediaInfo = cp + strlen("m=audio");
-  
-        if (!strncmp(cp, "o=iTunes", strlen("o=iTunes")))
-          pssid = cp + strlen("o=iTunes");
-  
-        if (!strncmp(cp, "a=fmtp:", strlen("a=fmtp:")))
-          pfmtp = cp + strlen("a=fmtp:");
-  
-        if (!strncmp(cp, "a=aesiv:", strlen("a=aesiv:")))
-          paesiv = cp + strlen("a=aesiv:");
-  
-        if (!strncmp(cp, "a=rsaaeskey:", strlen("a=rsaaeskey:")))
-          prsaaeskey = cp + strlen("a=rsaaeskey:");
-  
-        if (!strncmp(cp, "a=min-latency:", strlen("a=min-latency:")))
-          pminlatency = cp + strlen("a=min-latency:");
-  
-        if (!strncmp(cp, "a=max-latency:", strlen("a=max-latency:")))
-          pmaxlatency = cp + strlen("a=max-latency:");
-  
-        cp = next;
-      }
-  
-      if (pUncompressedCDAudio) {
-        debug(2, "An uncompressed PCM stream has been detected.");
-        conn->stream.type = ast_uncompressed;
-        conn->frames_per_packet = 352; // number of audio frames per packet.
-        debug(2, "Set conn->input_rate: 44100");
-        conn->input_rate = 44100;
-        conn->input_num_channels = 2;
-        conn->input_bit_depth = 16;
-        conn->input_bytes_per_frame = conn->input_num_channels * ((conn->input_bit_depth + 7) / 8);
-  
-        /*
-        int y = strlen(pAudioMediaInfo);
-        if (y > 0) {
-          char obf[4096];
-          if (y > 4096)
-            y = 4096;
-          char *p = pAudioMediaInfo;
-          char *obfp = obf;
-          int obfc;
-          for (obfc = 0; obfc < y; obfc++) {
-            snprintf(obfp, 3, "%02X", (unsigned int)*p);
-            p++;
-            obfp += 2;
-          };
-          *obfp = 0;
-          debug(1, "AudioMediaInfo: \"%s\".", obf);
-        }
-        */
-      }
+    }
   
       if (pssid) {
         uint32_t ssid = uatoi(pssid);
@@ -4778,7 +4689,7 @@ void *rtsp_listen_loop(__attribute((unused)) void *arg) {
         maxfd = sockfd[i];
     }
 
-    mdns_register();
+    mdns_register(NULL, NULL);
     mdns_update_service_records(NULL);
 
     pthread_setcancelstate(oldState, NULL);

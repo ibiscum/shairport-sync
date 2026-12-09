@@ -108,26 +108,25 @@ void mdns_register(char **txt_records, char **secondary_txt_records) {
     snprintf(p, 3, "%02X", config.ap1_prefix[i]);
     p += 2;
   }
-  return error;
-}
+  *p++ = '@';
+  strcpy(p, config.service_name);
 
-void mdns_register(void) {
   mdns_backend **b = NULL;
   config.mdns = NULL;
 
   if (config.mdns_name != NULL) {
     int backend_found = 0;
     for (b = mdns_backends; *b; b++) {
-      if (strcmp((*b)->name, config.mdns_name) != 0) // Not the one we are looking for
+      if (strcmp((*b)->name, config.mdns_name) != 0)
         continue;
 
       backend_found = 1;
-      int error = (*b)->mdns_register(ap1_service_name, config.service_name, config.port,
-                                      txt_records, secondary_txt_records);
-      if (error >= 0) {
+      int rc = (*b)->mdns_register(ap1_service_name, config.service_name, config.port, txt_records,
+                                   secondary_txt_records);
+      if (rc >= 0) {
         config.mdns = *b;
       } else {
-        warn("mDNS backend \"%s\" failed to register (error %d).", (*b)->name, error);
+        warn("mDNS backend \"%s\" failed to register (error %d).", (*b)->name, rc);
       }
       break;
     }
@@ -135,24 +134,23 @@ void mdns_register(void) {
     if (backend_found == 0)
       warn("mDNS backend \"%s\" not found.", config.mdns_name);
   } else {
-    // default -- pick the first back end
+    // Default -- pick the first backend that registers successfully.
     for (b = mdns_backends; *b; b++) {
-      int error = start_backend(*b);
-      if (error >= 0) {
+      int rc = (*b)->mdns_register(ap1_service_name, config.service_name, config.port, txt_records,
+                                   secondary_txt_records);
+      if (rc >= 0) {
         config.mdns = *b;
         break;
       } else {
-        debug(1, "mDNS backend \"%s\" failed to register (error %d).", (*b)->name, error);
+        debug(1, "mDNS backend \"%s\" failed to register (error %d).", (*b)->name, rc);
       }
     }
   }
 
-  if (config.mdns == NULL) {
-    free(ap1_service_name);
+  if (config.mdns == NULL)
     die("Could not establish mDNS advertisement!");
-  }
 
-  mdns_dacp_monitor_start(); // create a dacp monitor thread
+  mdns_dacp_monitor_start(); // create a DACP monitor thread
   free(ap1_service_name);
 }
 
