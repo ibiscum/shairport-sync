@@ -32,8 +32,10 @@
  */
 
 #include "property-preflight-mpris.h"
+#ifdef CONFIG_MPRIS_INTERFACE
 #include "metadata/hub.h"
 #include "remote/remote.h"
+#endif
 
 double mpris_volume_to_airplay_volume(double sp) {
   sp = (sp - 1.0) * 30.0;
@@ -44,6 +46,7 @@ double mpris_volume_to_airplay_volume(double sp) {
   return sp;
 }
 
+#ifdef CONFIG_MPRIS_INTERFACE
 /* ========================================================================
  * org.mpris.MediaPlayer2
  *
@@ -171,7 +174,7 @@ property_preflight_mpris_media_player2_player_validate_property(const gchar *pro
 
 static gint64 property_preflight_mpris_estimate_position_microseconds(void) {
 
-  static gint64 position = 0;
+  gint64 position = 0;
   pthread_rwlock_rdlock(&principal_conn_lock); // don't let the principal_conn be changed
   pthread_cleanup_push(rwlock_unlock, (void *)&principal_conn_lock);
   if (principal_conn != NULL) {
@@ -225,8 +228,13 @@ static gint64 property_preflight_mpris_estimate_position_microseconds(void) {
         position = metadata_store.npi.elapsedTimeOnReceiptOfNowPlayingInfo.value;       
         if (metadata_store.npi.playbackRate > 0.0) {
           uint64_t playTimeSinceReceiptOfNowPlayingInfo = 0;
-          uint64_t framesPlayedSinceReceiptOfNowPlayingInfo =
-            principal_conn->frames_played - metadata_store.npi.framesPlayedOnReceiptOfNowPlayingInfo;        
+          uint64_t framesPlayedSinceReceiptOfNowPlayingInfo = 0;
+          if (principal_conn->frames_played >
+              metadata_store.npi.framesPlayedOnReceiptOfNowPlayingInfo) {
+            framesPlayedSinceReceiptOfNowPlayingInfo =
+                principal_conn->frames_played -
+                metadata_store.npi.framesPlayedOnReceiptOfNowPlayingInfo;
+          }
           unsigned int output_rate = (unsigned int)RATE_FROM_ENCODED_FORMAT(config.current_output_configuration);
           if (output_rate != 0)
             playTimeSinceReceiptOfNowPlayingInfo = 
@@ -260,3 +268,4 @@ PROPERTY_PREFLIGHT_DEFINE_SKELETON(PropertyPreflightMprisMediaPlayer2PlayerSkele
                                    MediaPlayer2Player, MEDIA_PLAYER2_PLAYER,
                                    property_preflight_mpris_media_player2_player_validate_property,
                                    property_preflight_mpris_media_player2_player_compute_property)
+#endif

@@ -86,6 +86,10 @@ void mpris_metadata_watcher(struct metadata_bundle *argc) {
   case RS_ALL:
     strcpy(response, "Playlist");
     break;
+  default:
+    debug(1, "Unexpected repeat status -- defaulting to \"None\".");
+    strcpy(response, "None");
+    break;
   }
 
   media_player2_player_set_loop_status(mprisPlayerPlayerSkeleton, response);
@@ -103,6 +107,10 @@ void mpris_metadata_watcher(struct metadata_bundle *argc) {
     break;
   case PS_PLAYING:
     strcpy(response, "Playing");
+    break;
+  default:
+    debug(1, "Unexpected player state -- defaulting to \"Stopped\".");
+    strcpy(response, "Stopped");
     break;
   }
 
@@ -180,7 +188,7 @@ void mpris_metadata_watcher(struct metadata_bundle *argc) {
   }
 
   if (argc->npi.songtime_in_microseconds.valid) {
-    GVariant *tracklength = g_variant_new("x", argc->npi.songtime_in_microseconds);
+    GVariant *tracklength = g_variant_new("x", argc->npi.songtime_in_microseconds.value);
     g_variant_builder_add(dict_builder, "{sv}", "mpris:length", tracklength);
   }
 
@@ -327,13 +335,6 @@ static void on_mpris_bus_acquired(GDBusConnection *connection, const gchar *name
                    NULL);
 
   add_metadata_watcher(mpris_metadata_watcher);
-
-  // connect to the bus
-
-  g_dbus_interface_skeleton_export(G_DBUS_INTERFACE_SKELETON(mprisPlayerSkeleton), connection,
-                                   "/org/mpris/MediaPlayer2", NULL);
-  g_dbus_interface_skeleton_export(G_DBUS_INTERFACE_SKELETON(mprisPlayerPlayerSkeleton), connection,
-                                   "/org/mpris/MediaPlayer2", NULL);
 
   debug(2, "MPRIS objects exported on the %s bus.",
         (mpris_bus_type == G_BUS_TYPE_SESSION) ? "session" : "system");
