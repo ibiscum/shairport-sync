@@ -55,7 +55,9 @@ check_PROGRAMS = \
 	test_common_regression \
 	test_rtsp_line_regression \
 	test_rtp_minimal \
-	test_tinyhttp_parser_regression
+	test_tinyhttp_parser_regression \
+	test_pair_api_regression \
+	test_pair_tlv_regression
 if USE_METADATA_HUB
 check_PROGRAMS += test_metadata_hub
 endif
@@ -388,3 +390,17 @@ test_tinyhttp_parser_regression_SOURCES = \
 	$(top_srcdir)/tinyhttp/chunk.c
 test_tinyhttp_parser_regression_LDFLAGS = -pthread
 test_tinyhttp_parser_regression_LDADD = $(CMOCKA_LIBS)
+
+test_pair_api_regression_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
+test_pair_api_regression_SOURCES = \
+	test_pair_api_regression.c \
+	$(top_srcdir)/pair_ap/pair.c
+test_pair_api_regression_LDFLAGS = -pthread
+test_pair_api_regression_LDADD = $(CMOCKA_LIBS)
+
+test_pair_tlv_regression_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
+test_pair_tlv_regression_SOURCES = \
+	test_pair_tlv_regression.c \
+	$(top_srcdir)/pair_ap/pair-tlv.c
+test_pair_tlv_regression_LDFLAGS = -pthread
+test_pair_tlv_regression_LDADD = $(CMOCKA_LIBS)

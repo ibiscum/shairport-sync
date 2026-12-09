@@ -896,7 +896,7 @@ AudioFFT::AudioFFT() : _impl(new AudioFFTImplementation()) {}
 AudioFFT::~AudioFFT() {}
 
 void AudioFFT::init(size_t size) {
-  assert(detail::IsPowerOf2(size));
+  assert((size == 0) || detail::IsPowerOf2(size));
   _impl->init(size);
 }
 

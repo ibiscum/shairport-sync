@@ -1,7 +1,8 @@
-#ifndef __PAIR_AP_TLV_H__
-#define __PAIR_AP_TLV_H__
+#ifndef PAIR_AP_TLV_H
+#define PAIR_AP_TLV_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 #define PAIR_TLV_ERROR_NONE 0
 #define PAIR_TLV_ERROR_MEMORY -1
@@ -46,8 +47,8 @@ typedef enum {
                                 // request at this time
 } TLVError;
 
-typedef struct _tlv {
-    struct _tlv *next;
+typedef struct pair_tlv_node {
+    struct pair_tlv_node *next;
     uint8_t type;
     uint8_t *value;
     size_t size;
@@ -75,4 +76,4 @@ int pair_tlv_parse(const uint8_t *buffer, size_t length, pair_tlv_values_t *valu
 void pair_tlv_debug(const pair_tlv_values_t *values);
 #endif
 
-#endif  /* !__PAIR_AP_TLV_H__ */
+#endif  /* !PAIR_AP_TLV_H */

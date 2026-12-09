@@ -11,6 +11,9 @@
 
 extern mdns_backend mdns_avahi;
 extern mdns_backend mdns_dns_sd;
+extern mdns_backend mdns_tinysvcmdns;
+extern mdns_backend mdns_external_avahi;
+extern mdns_backend mdns_external_dns_sd;
 #ifdef CONFIG_METADATA
 extern mdns_backend mdns_metadata;
 #endif
@@ -103,7 +106,11 @@ static void test_named_backend_failure_dies_and_clears_stale_pointer(void **stat
 
   assert_int_equal(mdns_test_die_called, 1);
   assert_null(config.mdns);
+#ifdef CONFIG_AVAHI
   assert_int_equal(avahi_register_call_count, 1);
+#else
+  assert_int_equal(avahi_register_call_count, 0);
+#endif
 }
 
 static void test_default_backend_falls_back_after_failure(void **state) {
@@ -117,20 +124,44 @@ static void test_default_backend_falls_back_after_failure(void **state) {
 
 #ifdef CONFIG_DNS_SD
   assert_ptr_equal(config.mdns, &mdns_dns_sd);
-#else
-  assert_ptr_equal(config.mdns, &mdns_metadata);
-#endif
-  assert_int_equal(avahi_register_call_count, 1);
   assert_int_equal(dns_register_call_count, 1);
   assert_int_equal(dns_monitor_start_call_count, 1);
+#elif defined(CONFIG_TINYSVCMDNS)
+  assert_ptr_equal(config.mdns, &mdns_tinysvcmdns);
+  assert_int_equal(dns_register_call_count, 1);
+  assert_int_equal(dns_monitor_start_call_count, 1);
+#elif defined(CONFIG_EXTERNAL_MDNS)
+  assert_ptr_equal(config.mdns, &mdns_external_dns_sd);
+  assert_int_equal(avahi_register_call_count,
+#ifdef CONFIG_AVAHI
+                   2
+#else
+                   1
+#endif
+  );
+  assert_int_equal(dns_register_call_count, 1);
+  assert_int_equal(dns_monitor_start_call_count, 1);
+#elif defined(CONFIG_METADATA)
+  assert_ptr_equal(config.mdns, &mdns_metadata);
+  assert_int_equal(dns_register_call_count, 1);
+  assert_int_equal(dns_monitor_start_call_count, 1);
+#else
+  fail_msg("No fallback mDNS backend configured for this test build.");
+#endif
 
   mdns_unregister();
 
   assert_null(config.mdns);
+#if defined(CONFIG_DNS_SD) || defined(CONFIG_TINYSVCMDNS) || defined(CONFIG_METADATA)
   assert_int_equal(dns_monitor_stop_call_count, 1);
   assert_int_equal(dns_unregister_call_count, 1);
+#elif defined(CONFIG_EXTERNAL_MDNS)
+  assert_int_equal(dns_monitor_stop_call_count, 1);
+  assert_int_equal(dns_unregister_call_count, 1);
+#endif
 }
 
+#ifdef CONFIG_AVAHI
 static void test_unregister_clears_pointer_after_success(void **state) {
   (void)state;
 
@@ -165,6 +196,7 @@ static void test_reregister_unsubscribes_previous_backend_first(void **state) {
 
   mdns_unregister();
 }
+#endif
 
 static void test_unregister_ignores_stale_backend_pointer(void **state) {
   (void)state;
@@ -181,6 +213,7 @@ static void test_unregister_ignores_stale_backend_pointer(void **state) {
   assert_int_equal(dns_monitor_stop_call_count, 0);
 }
 
+#ifdef CONFIG_AVAHI
 static void test_named_backend_success_does_not_try_other_backends(void **state) {
   (void)state;
 
@@ -208,6 +241,7 @@ static void test_update_dispatches_to_active_backend_and_tolerates_error(void **
 
   mdns_unregister();
 }
+#endif
 
 static void test_update_without_backend_is_noop(void **state) {
   (void)state;
@@ -218,6 +252,7 @@ static void test_update_without_backend_is_noop(void **state) {
   assert_int_equal(dns_update_call_count, 0);
 }
 
+#ifdef CONFIG_AVAHI
 static void test_dacp_monitor_set_id_dispatches_to_active_backend(void **state) {
   (void)state;
 
@@ -231,6 +266,7 @@ static void test_dacp_monitor_set_id_dispatches_to_active_backend(void **state) 
 
   mdns_unregister();
 }
+#endif
 
 static void test_dacp_monitor_set_id_without_backend_is_noop(void **state) {
   (void)state;
@@ -249,17 +285,23 @@ int main(void) {
       cmocka_unit_test_setup_teardown(
           test_named_backend_failure_dies_and_clears_stale_pointer, setup, NULL),
       cmocka_unit_test_setup_teardown(test_default_backend_falls_back_after_failure, setup, NULL),
+#ifdef CONFIG_AVAHI
       cmocka_unit_test_setup_teardown(test_unregister_clears_pointer_after_success, setup, NULL),
       cmocka_unit_test_setup_teardown(test_reregister_unsubscribes_previous_backend_first, setup,
                                       NULL),
+#endif
       cmocka_unit_test_setup_teardown(test_unregister_ignores_stale_backend_pointer, setup, NULL),
+#ifdef CONFIG_AVAHI
       cmocka_unit_test_setup_teardown(test_named_backend_success_does_not_try_other_backends, setup,
                                       NULL),
       cmocka_unit_test_setup_teardown(test_update_dispatches_to_active_backend_and_tolerates_error,
                                       setup, NULL),
+#endif
       cmocka_unit_test_setup_teardown(test_update_without_backend_is_noop, setup, NULL),
+#ifdef CONFIG_AVAHI
       cmocka_unit_test_setup_teardown(test_dacp_monitor_set_id_dispatches_to_active_backend, setup,
                                       NULL),
+#endif
       cmocka_unit_test_setup_teardown(test_dacp_monitor_set_id_without_backend_is_noop, setup, NULL),
   };
 

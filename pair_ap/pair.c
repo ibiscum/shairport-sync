@@ -45,6 +45,12 @@ static struct pair_definition *pair[] = {
     &pair_server_homekit,
 };
 
+static bool
+pair_type_is_valid(enum pair_type type)
+{
+  return ((int)type >= 0) && ((size_t)type < (sizeof(pair) / sizeof(pair[0])));
+}
+
 /* ------------------------------ INITIALIZATION ---------------------------- */
 
 bool
@@ -206,6 +212,8 @@ H_nn_pad(enum hash_alg alg, const bnum n1, const bnum n2, int padded_len)
   assert(len_n2 <= padded_len);
 
   bin = calloc(1, nbytes);
+  if (!bin && nbytes > 0)
+    abort();
 
   bnum_bn2bin(n1, bin + offset_n1, len_n1);
   bnum_bn2bin(n2, bin + offset_n2, len_n2);
@@ -223,6 +231,8 @@ H_ns(enum hash_alg alg, const bnum n, const unsigned char *bytes, int len_bytes)
   int           len_n  = bnum_num_bytes(n);
   int           nbytes = len_n + len_bytes;
   unsigned char *bin   = malloc(nbytes);
+  if (!bin && nbytes > 0)
+    abort();
 
   bnum_bn2bin(n, bin, len_n);
   memcpy(bin + len_n, bytes, len_bytes);
@@ -237,6 +247,8 @@ update_hash_n(enum hash_alg alg, HashCTX *ctx, const bnum n)
 {
   unsigned long len = bnum_num_bytes(n);
   unsigned char *n_bytes = malloc(len);
+  if (!n_bytes && len > 0)
+    abort();
 
   bnum_bn2bin(n, n_bytes, len);
   hash_update(alg, ctx, n_bytes, len);
@@ -248,6 +260,8 @@ hash_num(enum hash_alg alg, const bnum n, unsigned char *dest)
 {
   int           nbytes = bnum_num_bytes(n);
   unsigned char *bin   = malloc(nbytes);
+  if (!bin && nbytes > 0)
+    abort();
 
   bnum_bn2bin(n, bin, nbytes);
   hash( alg, bin, nbytes, dest );
@@ -313,6 +327,9 @@ pair_setup_new(enum pair_type type, const char *pin, pair_cb add_cb, void *cb_ar
 {
   struct pair_setup_context *sctx;
 
+  if (!pair_type_is_valid(type))
+    return NULL;
+
   if (!pair[type]->pair_setup_new)
     return NULL;
 
@@ -353,7 +370,8 @@ int
 pair_setup(uint8_t **out, size_t *out_len, struct pair_setup_context *sctx, const uint8_t *in, size_t in_len)
 {
   int state;
-  int ret = -1;
+  int ret = 0;
+  bool out_expected = true;
 
   if (!sctx->type->pair_state_get)
     {
@@ -407,13 +425,14 @@ pair_setup(uint8_t **out, size_t *out_len, struct pair_setup_context *sctx, cons
         ret = pair_setup_response3(sctx, in, in_len);
         if (ret < 0)
           break;
+        out_expected = false;
         break;
       default:
         sctx->errmsg = "Setup: Unsupported state";
         ret = -1;
     }
 
-  if (ret < 0 || !(*out))
+  if (ret < 0 || (out_expected && !(*out)))
     return -1;
 
   return 0;
@@ -521,6 +540,9 @@ pair_verify_new(enum pair_type type, const char *client_setup_keys, pair_cb get_
 {
   struct pair_verify_context *vctx;
 
+  if (!pair_type_is_valid(type))
+    return NULL;
+
   if (!pair[type]->pair_verify_new)
     return NULL;
 
@@ -561,7 +583,8 @@ int
 pair_verify(uint8_t **out, size_t *out_len, struct pair_verify_context *vctx, const uint8_t *in, size_t in_len)
 {
   int state;
-  int ret = -1;
+  int ret = 0;
+  bool out_expected = true;
 
   if (!vctx->type->pair_state_get)
     {
@@ -603,13 +626,14 @@ pair_verify(uint8_t **out, size_t *out_len, struct pair_verify_context *vctx, co
         ret = pair_verify_response2(vctx, in, in_len);
         if (ret < 0)
           break;
+        out_expected = false;
         break;
       default:
         vctx->errmsg = "Verify: Unsupported state";
         ret = -1;
     }
 
-  if (ret < 0 || !(*out))
+  if (ret < 0 || (out_expected && !(*out)))
     return -1;
 
   return 0;
@@ -689,6 +713,9 @@ pair_verify_result(struct pair_result **result, struct pair_verify_context *vctx
 struct pair_cipher_context *
 pair_cipher_new(enum pair_type type, int channel, const uint8_t *shared_secret, size_t shared_secret_len, const char *dynamic_salt_suffix)
 {
+  if (!pair_type_is_valid(type))
+    return NULL;
+
   if (!pair[type]->pair_cipher_new)
     return NULL;
 
@@ -752,6 +779,11 @@ pair_decrypt_rollback(struct pair_cipher_context *cctx)
 int
 pair_add(enum pair_type type, uint8_t **out, size_t *out_len, pair_cb add_cb, void *cb_arg, const uint8_t *in, size_t in_len)
 {
+  if (!pair_type_is_valid(type))
+    {
+      return -1;
+    }
+
   if (!pair[type]->pair_add)
     {
       return -1;
@@ -763,6 +795,11 @@ pair_add(enum pair_type type, uint8_t **out, size_t *out_len, pair_cb add_cb, vo
 int
 pair_remove(enum pair_type type, uint8_t **out, size_t *out_len, pair_cb remove_cb, void *cb_arg, const uint8_t *in, size_t in_len)
 {
+  if (!pair_type_is_valid(type))
+    {
+      return -1;
+    }
+
   if (!pair[type]->pair_remove)
     {
       return -1;
@@ -774,6 +811,11 @@ pair_remove(enum pair_type type, uint8_t **out, size_t *out_len, pair_cb remove_
 int
 pair_list(enum pair_type type, uint8_t **out, size_t *out_len, pair_list_cb list_cb, void *cb_arg, const uint8_t *in, size_t in_len)
 {
+  if (!pair_type_is_valid(type))
+    {
+      return -1;
+    }
+
   if (!pair[type]->pair_list)
     {
       return -1;
@@ -785,9 +827,17 @@ pair_list(enum pair_type type, uint8_t **out, size_t *out_len, pair_list_cb list
 int
 pair_state_get(enum pair_type type, const char **errmsg, const uint8_t *in, size_t in_len)
 {
+  if (!pair_type_is_valid(type))
+    {
+      if (errmsg)
+        *errmsg = "Unsupported pair type";
+      return -1;
+    }
+
   if (!pair[type]->pair_state_get)
     {
-      *errmsg = "Getting pair state unsupported";
+      if (errmsg)
+        *errmsg = "Getting pair state unsupported";
       return -1;
     }
 
@@ -797,6 +847,11 @@ pair_state_get(enum pair_type type, const char **errmsg, const uint8_t *in, size
 void
 pair_public_key_get(enum pair_type type, uint8_t server_public_key[32], const char *device_id)
 {
+  if (!pair_type_is_valid(type))
+    {
+      return;
+    }
+
   if (!pair[type]->pair_public_key_get)
     {
       return;

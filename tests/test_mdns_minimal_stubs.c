@@ -136,6 +136,30 @@ mdns_backend mdns_dns_sd = {.name = "dns-sd",
                             .mdns_dacp_monitor_set_id = dns_monitor_set_id,
                             .mdns_dacp_monitor_stop = dns_monitor_stop};
 
+mdns_backend mdns_tinysvcmdns = {.name = "tinysvcmdns",
+                                 .mdns_register = dns_register,
+                                 .mdns_update = dns_update,
+                                 .mdns_unregister = dns_unregister,
+                                 .mdns_dacp_monitor_start = dns_monitor_start,
+                                 .mdns_dacp_monitor_set_id = dns_monitor_set_id,
+                                 .mdns_dacp_monitor_stop = dns_monitor_stop};
+
+mdns_backend mdns_external_avahi = {.name = "external-avahi",
+                                    .mdns_register = avahi_register,
+                                    .mdns_update = avahi_update,
+                                    .mdns_unregister = avahi_unregister,
+                                    .mdns_dacp_monitor_start = avahi_monitor_start,
+                                    .mdns_dacp_monitor_set_id = avahi_monitor_set_id,
+                                    .mdns_dacp_monitor_stop = avahi_monitor_stop};
+
+mdns_backend mdns_external_dns_sd = {.name = "external-dns-sd",
+                                     .mdns_register = dns_register,
+                                     .mdns_update = dns_update,
+                                     .mdns_unregister = dns_unregister,
+                                     .mdns_dacp_monitor_start = dns_monitor_start,
+                                     .mdns_dacp_monitor_set_id = dns_monitor_set_id,
+                                     .mdns_dacp_monitor_stop = dns_monitor_stop};
+
 mdns_backend mdns_metadata = {.name = "metadata",
                               .mdns_register = dns_register,
                               .mdns_update = dns_update,

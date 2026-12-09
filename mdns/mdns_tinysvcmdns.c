@@ -39,7 +39,7 @@
 #define IFF_LOOPBACK 0x8
 #endif
 
-#include "tinysvcmdns.h"
+#include "tinysvcmdns/tinysvcmdns.h"
 
 static struct mdnsd *svr = NULL;
 

@@ -34,6 +34,7 @@
 #ifdef CONFIG_MPRIS_INTERFACE
 
 #include "common.h"
+#include "dacp.h"
 #include "player.h"
 #include "rtsp.h"
 
@@ -48,8 +49,10 @@
 #include "utilities/string_utilities.h"
 
 static guint ownerID = 0;
+static char *bus_name = NULL; // "org.mpris.MediaPlayer2.ShairportSync" plus optional bus name tag
 static GBusType mpris_bus_type = G_BUS_TYPE_SYSTEM; // default is the dbus system message bus
 static int mpris_shutting_down = 0;
+static int mpris_name_acquired = 0;
 
 MediaPlayer2 *mprisPlayerSkeleton = NULL;
 MediaPlayer2Player *mprisPlayerPlayerSkeleton = NULL;
@@ -254,7 +257,7 @@ static gboolean on_handle_play(MediaPlayer2Player *skeleton, GDBusMethodInvocati
   return TRUE;
 }
 
-static gboolean on_handle_set_volume(MediaPlayer2Player *skeleton,
+static gboolean on_handle_set_volume(__attribute__((unused)) MediaPlayer2Player *skeleton,
                                      GDBusMethodInvocation *invocation, const gdouble volume,
                                      __attribute__((unused)) gpointer user_data) {
 #ifdef CONFIG_DACP_CLIENT

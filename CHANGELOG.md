@@ -49,6 +49,64 @@
   - Replaced a reserved header-guard identifier with a non-reserved one (`FFTCONVOLVER_FFTCONVOLVER_H`).
 - `FFTConvolver/Utilities.h`
   - Replaced a reserved header-guard identifier with a non-reserved one (`FFTCONVOLVER_UTILITIES_H`).
+- `mdns/mdns_avahi.c`
+  - Fixed TXT record updates so passing an empty TXT array now actively clears advertised TXT records instead of leaving stale records published.
+- `mdns/mdns_tinysvcmdns.c`
+  - Fixed local header include path to `tinysvcmdns/tinysvcmdns.h` so TinySvcMDNS builds resolve correctly.
+- `tests/test_mdns_minimal.c`, `tests/test_mdns_minimal_stubs.c`
+  - Fixed fallback-backend expectations and added TinySvcMDNS/external backend stubs so the minimal mDNS harness builds and links correctly across Linux backend combinations.
+  - Updated fallback-path assertions to account for builds where Avahi is not compiled in, avoiding false negatives in TinySvcMDNS-focused configurations.
+  - Scoped Avahi-specific lifecycle/update/monitor tests behind `CONFIG_AVAHI` so the minimal suite no longer aborts in non-Avahi Linux configurations.
+  - Corrected external-mDNS fallback expectations to select `external-dns-sd` after forced Avahi-registration failure, with matching dns monitor/unregister assertions.
+- `tests/test_rtp_minimal.c`
+  - Guarded AirPlay 2 session-key test coverage behind `CONFIG_AIRPLAY_2` so `make check` builds cleanly when AP2 fields are not present in `rtsp_conn_info`.
+  - Guarded AP2-only decipher helper tests behind `CONFIG_AIRPLAY_2` and added a non-AP2 placeholder test to keep the suite valid when AP2 code paths are excluded.
+- `tests/test_audio_bitrate.c`
+  - Wrapped bitrate-metadata regression coverage in `CONFIG_METADATA` with a minimal fallback test so `make check` compiles and runs in non-metadata builds.
+- `tests/test_audio_bitrate_stubs.c`
+  - Removed metadata-only designated initialization from the global config stub so non-metadata builds compile cleanly in the top-level check stage.
+  - Restored default bitrate interval initialization under `CONFIG_METADATA` so metadata-enabled bitrate regression expectations remain unchanged.
+- `metadata/audio_bitrate.h`, `metadata/audio_bitrate.c`
+  - Included bitrate meter struct definitions in the public header and added non-metadata no-op implementations so top-level test builds succeed when metadata fields are compiled out.
+  - Fixed a missing function-closing brace in the metadata-enabled `report_player_counters` path that broke normal `make` builds.
+- `dbus/mpris-service.c`
+  - Restored missing MPRIS service globals and DACP command declaration usage needed by the volume handler and bus-name setup during normal builds.
+- `audio_pw.c`
+  - Fixed a broken brace block in `deinit()` that caused top-level parse errors in PipeWire builds.
+  - Corrected the `audio_size` allocation error format specifier to `%zu` for `size_t`.
+- `FFTConvolver/AudioFFT.cpp`
+  - Allowed `AudioFFT::init(0)` as a valid reset/deallocation path while still asserting power-of-two sizes for non-zero FFT lengths.
+- `pair_ap/pair_fruit.c`
+  - Initialized the client ephemeral Curve25519 private key before use in verify step 1.
+  - Persisted verify-step shared secret into context so exported pairing results return the actual negotiated secret.
+  - Added response-2 sanity/error checks and corrected a mislabeled verify response error message.
+  - Added a fallback definition for `SHA512_DIGEST_LENGTH` to avoid undefined-identifier build/config analysis failures when backend headers do not expose the macro.
+  - Expanded conditional `config.h` inclusion fallback (including `__has_include`) so `bnum` and related crypto types resolve in editor/analysis contexts while avoiding conflicts when a backend macro is already provided by build flags.
+- `pair_ap/pair_homekit.c`
+  - Switched SRP proof/authenticator comparisons to `sodium_memcmp` for constant-time verification behavior.
+  - Added missing allocation failure handling in payload decrypt path to avoid null-pointer use on OOM.
+  - Added conditional `config.h` fallback inclusion (including `__has_include`) so `bnum` and crypto backend types resolve in editor/analysis contexts when backend macros are otherwise unset.
+  - Added a local fallback definition for `SHA512_DIGEST_LENGTH` to prevent undefined-identifier analysis/build issues when backend headers do not expose the macro.
+- `pair_ap/pair-internal.h`
+  - Added an include guard to prevent duplicate-definition issues from repeated inclusion.
+  - Added conditional `config.h` fallback inclusion (including `__has_include`) so backend macros resolve when unset in editor/analysis contexts.
+  - Hardened OpenSSL bignum helpers to abort safely if `BN_CTX_new()` fails instead of dereferencing a null context.
+- `pair_ap/pair-tlv.c`
+  - Added null-input guards for public TLV helpers to avoid null-pointer dereferences on invalid caller input.
+  - Hardened TLV parse bounds checks to validate chunk payload lengths before allocation/copy when parsing chunked values.
+  - Made parsing transactional so malformed input does not append partial results to the destination list on failure.
+- `pair_ap/pair-tlv.h`
+  - Replaced reserved include-guard naming with a non-reserved guard macro.
+  - Added `<stddef.h>` so `size_t` is defined by the header itself.
+  - Renamed the internal struct tag to a non-reserved identifier.
+- `pair_ap/pair.c`
+  - Fixed setup/verify wrapper success handling for terminal states that consume input but intentionally produce no outbound message.
+  - Added pair-type bounds validation across public API entry points to reject invalid enum values safely.
+  - Added explicit OOM guards in hash/bignum helper buffer allocations to avoid null-pointer dereferences.
+- `tests/test_pair_api_regression.c`, `tests/Makefile.am`
+  - Added regression coverage for setup/verify wrapper state handling and invalid pair-type rejection in public API entry points.
+- `tests/test_pair_tlv_regression.c`, `tests/Makefile.am`
+  - Added regression coverage for malformed chunk truncation, parse rollback behavior on error, and null-input guard paths.
 
 ### Documentation
 - Corrected multiple inconsistencies and stale references across flow and setup documentation:
@@ -80,10 +138,16 @@
   - `docs/Advanced-Topics/RunningMultipleInstances.md`
   - `docs/Advanced-Topics/Statistics.md`
   - `docs/Advanced-Topics/SystemdSystemService.md`
+  - `docs/Advanced-Topics/ConfigurationCombinations.md`
+  - `pair_ap/README.md`
 - Updates include:
   - corrected outdated function/line anchors and broken links,
   - aligned backend/API descriptions with current implementation details,
   - corrected contradictory wording and step labels in setup guides.
+  - added Linux-only `./configure` command combinations for practical build-configuration testing.
+  - added a Linux package dependency matrix (Debian/Ubuntu and Fedora/RHEL) mapped to configure flags.
+  - updated selected Linux configure combinations to include `--with-ssl=openssl` consistently.
+  - corrected pair_ap wording/typos and clarified fruit pairing setup endpoint (`/pair-setup-pin`).
 
 ### Validation
 - Rebuilt and ran TinySVCmDNS labels regression tests after code fixes:

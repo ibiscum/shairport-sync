@@ -33,6 +33,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#ifdef CONFIG_METADATA
 static double clamped_bitrate_stats_interval_seconds(void) {
   if (config.bitrate_stats_interval > 0.0)
     return config.bitrate_stats_interval;
@@ -183,4 +184,47 @@ void report_player_counters(rtsp_conn_info *conn) {
       conn->last_receiver_stats = stats_now;
     }
   }
-}
+  }
+  #else
+  int audio_bitrate_reset(audio_bitrate_meter *meter) {
+    if (meter != NULL)
+      *meter = (audio_bitrate_meter){0};
+    return 0;
+  }
+
+  int audio_bitrate_add(audio_bitrate_meter *meter, uint64_t bytes, uint32_t samples, uint32_t rate,
+                        uint32_t sequence, uint32_t timestamp) {
+    (void)meter;
+    (void)bytes;
+    (void)samples;
+    (void)rate;
+    (void)sequence;
+    (void)timestamp;
+    return 0;
+  }
+
+  void reset_input_bitrate(rtsp_conn_info *conn) { (void)conn; }
+
+  uint64_t input_bitrate_packet_generation(rtsp_conn_info *conn, uint32_t ssrc, uint32_t sequence,
+                                           uint32_t timestamp, int32_t timestamp_gap) {
+    (void)conn;
+    (void)ssrc;
+    (void)sequence;
+    (void)timestamp;
+    (void)timestamp_gap;
+    return 0;
+  }
+
+  void account_input_bitrate(rtsp_conn_info *conn, uint32_t ssrc, uint64_t bytes, uint32_t samples,
+                             uint32_t sequence, uint32_t timestamp, uint64_t generation) {
+    (void)conn;
+    (void)ssrc;
+    (void)bytes;
+    (void)samples;
+    (void)sequence;
+    (void)timestamp;
+    (void)generation;
+  }
+
+  void report_player_counters(rtsp_conn_info *conn) { (void)conn; }
+  #endif
