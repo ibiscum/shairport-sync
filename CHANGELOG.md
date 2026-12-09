@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Release
+- Friendly-fork release version set to `5.6.4+ibiscum.1` (SemVer build metadata style).
+
 ### Fixed
 - `mdns/mdns_avahi.c`, `mdns/mdns_services.c`
   - Fixed Avahi startup advertisement failures (`avahi_entry_group_commit -52` / `AVAHI_ERR_IS_EMPTY`) by always registering the RAOP service entry (and AirPlay 2 entry when AP2 mode is active), even before TXT lists are populated.

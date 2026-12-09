@@ -144,3 +144,58 @@ Add to README:
 > This repository is maintained as a friendly fork.  
 > Upstream `MAJOR.MINOR.PATCH` is preserved; downstream releases are published as `X.Y.Z-<fork>.N`.
 
+---
+
+## 9) Worked example: dry-run, then promote `develop` to `origin/main`
+
+This example shows a real release flow using **SemVer build metadata**.
+
+### Example target
+- Friendly-fork version: `5.6.4+ibiscum.1`
+- Release tag on `main`: `5.6.4+ibiscum.1`
+
+### A) Dry-run first
+```bash
+git fetch --all --prune
+git rev-list --count origin/main..develop
+git rev-list --count develop..origin/main
+```
+
+Dry-run merge in an isolated worktree:
+```bash
+tmp=$(mktemp -d)
+git worktree add --detach "$tmp" origin/main
+( cd "$tmp" && git merge --no-ff --no-commit develop )
+( cd "$tmp" && git merge --abort )
+git worktree remove --force "$tmp"
+rmdir "$tmp"
+```
+
+Optional push dry-run:
+```bash
+git push --dry-run origin develop:main
+```
+
+### B) Apply version + changelog updates
+1. Set `configure.ac` version:
+   - `AC_INIT([shairport-sync], [5.6.4+ibiscum.1], ...)`
+2. Update `CHANGELOG.md` with the release version entry.
+3. Run validation:
+```bash
+make -j1 check
+```
+
+### C) Promote to `main` and tag
+```bash
+git checkout main
+git merge --ff-only origin/main
+git merge --no-ff develop
+git tag -a 5.6.4+ibiscum.1 -m "Release 5.6.4+ibiscum.1"
+```
+
+### D) Publish
+```bash
+git push origin main
+git push origin 5.6.4+ibiscum.1
+```
+
