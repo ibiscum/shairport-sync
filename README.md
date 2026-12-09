@@ -1,24 +1,9 @@
 > Please note: this is a personal, opinionated fork tailored to my own setup.  
 > The upstream project is located at: https://github.com/mikebrady/shairport-sync.git
 >
-> **Friendly Fork Versioning Policy**
->
-> This repository is maintained as a **friendly fork** of upstream Shairport Sync.
->
->- Keep the upstream base version (`MAJOR.MINOR.PATCH`) unchanged.
->- Publish downstream releases using a suffix on top of the upstream base:
->  - `X.Y.Z-ibiscum.1`, `X.Y.Z-ibiscum.2`, ...
->- If build metadata is preferred in your packaging flow, use:
->  - `X.Y.Z+ibiscum.1`, `X.Y.Z+ibiscum.2`, ...
->
->Version increments follow these rules:
->
->1. **When syncing to a new upstream release** (`X.Y.Z -> X.Y.Z+1`, `X.Y+1.0`, etc.):
->   - Adopt the new upstream base version.
->   - Reset downstream counter to `.1` for the first downstream release on that base.
->2. **When releasing additional downstream-only fixes on the same upstream base**:
->   - Increment only the downstream counter: `.1 -> .2 -> .3`.
->3. **Do not change upstream major/minor/patch numbers independently** in this fork.
+> This repository is maintained as a friendly fork.
+> Upstream MAJOR.MINOR.PATCH is preserved; downstream releases are published as X.Y.Z-<fork>.N.
+> Details see [here](docs/Friendly-Fork.md)
 
 # Shairport Sync
 Shairport Sync is an [AirPlay](https://www.pocket-lint.com/speakers/news/apple/144646-apple-airplay-2-vs-airplay-what-s-the-difference) audio player for Linux, FreeBSD, macOS and OpenBSD. It plays audio streamed from Apple devices and from AirPlay sources such as [OwnTone](https://github.com/owntone/owntone-server) (formerly `forked-daapd`).
