@@ -1,7 +1,12 @@
 #ifndef _RTSP_H
 #define _RTSP_H
 
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
 #include <stddef.h>
+#include <pthread.h>
 #include <sys/types.h>
 
 #include "player.h"

@@ -1,12 +1,10 @@
 # Shairport Main Program Flow
 
 ## Scope
-This note describes the purpose and execution flow of [shairport.c](../shairport.c), the process entrypoint and orchestration layer for Shairport Sync.
-
-For internal HTTP response parsing details used by request/response helpers, see [TinyHTTP-Parser-Flow.md](TinyHTTP-Parser-Flow.md).
+This note describes the purpose and execution flow of [shairport.c](https://github.com/ibiscum/shairport-sync/blob/develop/shairport.c), the process entrypoint and orchestration layer for Shairport Sync.
 
 ## Purpose
-[shairport.c](../shairport.c) is the top-level coordinator for the daemon/process. It does not perform audio decoding or RTSP packet handling directly. Instead, it:
+[shairport.c](https://github.com/ibiscum/shairport-sync/blob/develop/shairport.c) is the top-level coordinator for the daemon/process. It does not perform audio decoding or RTSP packet handling directly. Instead, it:
 
 - establishes process-wide defaults
 - parses and merges command-line and configuration file settings
@@ -14,8 +12,6 @@ For internal HTTP response parsing details used by request/response helpers, see
 - initializes major subsystems (audio backend, metadata, MQTT, D-Bus/MPRIS, activity monitor)
 - starts listener threads
 - owns orderly shutdown and resource cleanup
-
-For the RTP transport and timing layer started by the main process, see [RTP-Flow.md](RTP-Flow.md).
 
 ## High-Level Responsibilities
 
@@ -141,7 +137,7 @@ This ensures reproducible startup while preserving expected command-line overrid
 
 ## Threading and Subsystem Topology
 
-At runtime, [shairport.c](../shairport.c) supervises threads rather than processing streams itself:
+At runtime, [shairport.c](https://github.com/ibiscum/shairport-sync/blob/develop/shairport.c) supervises threads rather than processing streams itself:
 
 - RTSP listener thread: created from `rtsp_listen_loop`
 - activity monitor thread: started via `activity_monitor_start`
@@ -150,7 +146,7 @@ At runtime, [shairport.c](../shairport.c) supervises threads rather than process
 
 ## Shutdown Sequence Summary
 
-On controlled exit, [shairport.c](../shairport.c) attempts shutdown in dependency-safe order:
+On controlled exit, [shairport.c](https://github.com/ibiscum/shairport-sync/blob/develop/shairport.c) attempts shutdown in dependency-safe order:
 
 1. stop auxiliary threads registered with `atexit` after `exit_function` (notably RTSP listener)
 2. stop activity monitor
@@ -164,7 +160,7 @@ This minimizes dangling threads and partially torn-down services.
 
 ## mDNS Contract Notes
 
-The following TinySVCmDNS notes are related system context, not logic implemented in [shairport.c](../shairport.c):
+The following TinySVCmDNS notes are related system context, not logic implemented in [shairport.c](https://github.com/ibiscum/shairport-sync/blob/develop/shairport.c):
 
 - PTR target selection is null-safe: missing PTR target names are treated as absent data, not as a hard failure.
 - DNS labels are canonicalized to lowercase when name labels are created or parsed, and name comparison is case-insensitive.
@@ -174,9 +170,9 @@ These constraints reduce crashes caused by malformed or partial records and keep
 
 Regression coverage for these guarantees is provided by:
 
-- [tests/test_tinysvcmdns_regression.c](../tests/test_tinysvcmdns_regression.c) for PTR target-name safety.
-- [tests/test_tinysvcmdns_labels_regression.c](../tests/test_tinysvcmdns_labels_regression.c) for DNS label normalization and case-insensitive comparison.
+- [tests/test_tinysvcmdns_regression.c](https://github.com/ibiscum/shairport-sync/blob/develop/tests/test_tinysvcmdns_regression.c) for PTR target-name safety.
+- [tests/test_tinysvcmdns_labels_regression.c](https://github.com/ibiscum/shairport-sync/blob/develop/tests/test_tinysvcmdns_labels_regression.c) for DNS label normalization and case-insensitive comparison.
 
 ## Why This File Matters
 
-[shairport.c](../shairport.c) is the integration boundary for nearly every major subsystem. Changes here affect startup behavior, service-mode compatibility, process lifecycle correctness, and operational safety during shutdown.
+[shairport.c](https://github.com/ibiscum/shairport-sync/blob/develop/shairport.c) is the integration boundary for nearly every major subsystem. Changes here affect startup behavior, service-mode compatibility, process lifecycle correctness, and operational safety during shutdown.

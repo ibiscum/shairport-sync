@@ -6,6 +6,12 @@
 - Friendly-fork release version set to `5.6.4+ibiscum.1` (SemVer build metadata style).
 
 ### Fixed
+- `shairport.c`
+  - Replaced unbounded `strcpy`/`strcat` path construction with checked `snprintf` for default metadata pipe, PID directory, and configuration file paths; now fails explicitly if a path would overflow its buffer.
+- `BUILD.md`
+  - Documented the forced headers needed for VS Code IntelliSense to see generated configuration values such as `PACKAGE_VERSION`.
+- `rtsp.h`
+  - Added `_GNU_SOURCE` feature-test definition and direct `<pthread.h>` inclusion so `pthread_rwlock_t` declarations are visible when `rtsp.h` is parsed as a standalone header (e.g. C/C++ IntelliSense checks).
 - `mdns/mdns_avahi.c`, `mdns/mdns_services.c`
   - Fixed Avahi startup advertisement failures (`avahi_entry_group_commit -52` / `AVAHI_ERR_IS_EMPTY`) by always registering the RAOP service entry (and AirPlay 2 entry when AP2 mode is active), even before TXT lists are populated.
   - Restored legacy backend TXT update propagation by emitting `mdns_update(...)` from `mdns_update_service_records(...)` using generated `_raop._tcp` / `_airplay._tcp` TXT arrays.

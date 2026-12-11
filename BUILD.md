@@ -26,6 +26,8 @@ Overall, you'll be building and installing two programs – Shairport Sync itsel
 
 In the commands below, note the convention that a `#` prompt means you are in superuser mode and a `$` prompt means you are in a regular unprivileged user mode. You can use `sudo` *("SUperuser DO")* to temporarily promote yourself from user to superuser, if permitted. For example, if you want to execute `apt-get update` in superuser mode and you are in user mode, enter `sudo apt-get update`.
 
+For VS Code C/C++ IntelliSense, run `configure` first and add the generated `config.h` and `utilities/debug.h` to the configuration's `forcedInclude` list, in that order. The build supplies both headers to C files automatically. For an out-of-tree build, use the build directory's `config.h`.
+
 ## 1. Prepare
 #### Remove Old Copies of Shairport Sync
 Before you begin building Shairport Sync, it's best to remove any existing copies of the application, called `shairport-sync`. Use the command `$ which shairport-sync` to find them. For example, if `shairport-sync` has been installed previously, this might happen:

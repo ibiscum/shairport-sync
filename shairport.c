@@ -2098,9 +2098,12 @@ int parse_options(int argc, char **argv) {
 #ifdef CONFIG_METADATA_PIPE
   if (config.metadata_pipename == NULL) {
     char temp_metadata_pipe_name[4096];
-    strcpy(temp_metadata_pipe_name, "/tmp/");
-    strcat(temp_metadata_pipe_name, config.appName);
-    strcat(temp_metadata_pipe_name, "-metadata");
+    int temp_metadata_pipe_name_length =
+        snprintf(temp_metadata_pipe_name, sizeof(temp_metadata_pipe_name), "/tmp/%s-metadata",
+                 config.appName);
+    if ((temp_metadata_pipe_name_length < 0) ||
+        ((size_t)temp_metadata_pipe_name_length >= sizeof(temp_metadata_pipe_name)))
+      die("default metadata pipe path is too long");
     config.metadata_pipename = strdup(temp_metadata_pipe_name);
     debug(2, "default metadata_pipename is \"%s\".", temp_metadata_pipe_name);
   }
@@ -2226,8 +2229,9 @@ int parse_options(int argc, char **argv) {
   char *use_this_pid_dir = PIDDIR;
 #else
   char temp_pid_dir[4096];
-  strcpy(temp_pid_dir, "/var/run/");
-  strcat(temp_pid_dir, config.appName);
+  int temp_pid_dir_length = snprintf(temp_pid_dir, sizeof(temp_pid_dir), "/var/run/%s", config.appName);
+  if ((temp_pid_dir_length < 0) || ((size_t)temp_pid_dir_length >= sizeof(temp_pid_dir)))
+    die("default pid directory path is too long");
   debug(3, "Default PID directory is \"%s\".", temp_pid_dir);
   char *use_this_pid_dir = temp_pid_dir;
 #endif
@@ -2732,12 +2736,12 @@ int main(int argc, char **argv) {
     die("can not allocate memory for the app name!");
   free(basec);
 
-  strcpy(configuration_file_path, SYSCONFDIR);
-  // strcat(configuration_file_path, "/shairport-sync"); // thinking about adding a special
-  // shairport-sync directory
-  strcat(configuration_file_path, "/");
-  strcat(configuration_file_path, config.appName);
-  strcat(configuration_file_path, ".conf");
+  int configuration_file_path_length =
+      snprintf(configuration_file_path, sizeof(configuration_file_path), "%s/%s.conf", SYSCONFDIR,
+               config.appName);
+  if ((configuration_file_path_length < 0) ||
+      ((size_t)configuration_file_path_length >= sizeof(configuration_file_path)))
+    die("default configuration file path is too long");
   config.configfile = configuration_file_path;
 
 #ifdef CONFIG_AIRPLAY_2
