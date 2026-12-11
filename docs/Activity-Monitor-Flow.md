@@ -178,17 +178,17 @@ On playback pause/stop:
 
 ## Navigation Anchors
 
-- [activity_monitor.c](../activity_monitor.c):
-  [going_active](../activity_monitor.c#L60),
-  [going_inactive](../activity_monitor.c#L80),
-  [activity_monitor_signify_activity](../activity_monitor.c#L100),
-  [activity_monitor_thread_code](../activity_monitor.c#L145),
-  [activity_monitor_start](../activity_monitor.c#L264),
-  [activity_monitor_stop](../activity_monitor.c#L286)
-- [shairport.c](../shairport.c):
-  [activity_monitor_start lifecycle call](../shairport.c#L3787),
-  [activity_monitor_stop lifecycle call](../shairport.c#L2316)
-- [rtsp.c](../rtsp.c):
-  [activity transition to active](../rtsp.c#L965),
-  [activity transition to inactive](../rtsp.c#L1550) via
-  [activity_monitor_signify_activity](../activity_monitor.c#L100)
+- [activity_monitor.c](https://github.com/ibiscum/shairport-sync/blob/master/activity_monitor.c):
+  [going_active](https://github.com/ibiscum/shairport-sync/blob/master/activity_monitor.c#L60),
+  [going_inactive](https://github.com/ibiscum/shairport-sync/blob/master/activity_monitor.c#L80),
+  [activity_monitor_signify_activity](https://github.com/ibiscum/shairport-sync/blob/master/activity_monitor.c#L100),
+  [activity_monitor_thread_code](https://github.com/ibiscum/shairport-sync/blob/master/activity_monitor.c#L145),
+  [activity_monitor_start](https://github.com/ibiscum/shairport-sync/blob/master/activity_monitor.c#L264),
+  [activity_monitor_stop](https://github.com/ibiscum/shairport-sync/blob/master/activity_monitor.c#L286)
+- [shairport.c](https://github.com/ibiscum/shairport-sync/blob/master/shairport.c):
+  [activity_monitor_start lifecycle call](https://github.com/ibiscum/shairport-sync/blob/master/shairport.c#L3787),
+  [activity_monitor_stop lifecycle call](https://github.com/ibiscum/shairport-sync/blob/master/shairport.c#L2316)
+- [rtsp.c](https://github.com/ibiscum/shairport-sync/blob/master/rtsp.c):
+  [activity transition to active](https://github.com/ibiscum/shairport-sync/blob/master/rtsp.c#L965),
+  [activity transition to inactive](https://github.com/ibiscum/shairport-sync/blob/master/rtsp.c#L1550) via
+  [activity_monitor_signify_activity](https://github.com/ibiscum/shairport-sync/blob/master/activity_monitor.c#L100)
