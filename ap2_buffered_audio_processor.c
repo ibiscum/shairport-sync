@@ -229,15 +229,19 @@ void *rtp_buffered_audio_processor(void *arg) {
   reset_buffer(conn); // in case there is any garbage in the player
 
   do {
+    int current_play_enabled = 0;
+    pthread_mutex_lock_and_cleanup_push(&conn->flush_mutex);
+    current_play_enabled = conn->ap2_play_enabled;
+    pthread_cleanup_pop(1);
 
-    if ((play_enabled == 0) && (conn->ap2_play_enabled != 0)) {
+    if ((play_enabled == 0) && (current_play_enabled != 0)) {
       // play newly started
       debug(2, "Play started.");
       new_audio_block_needed = 1;
       previous_buffer_should_be_time = 0;
     }
 
-    if ((play_enabled != 0) && (conn->ap2_play_enabled == 0)) {
+    if ((play_enabled != 0) && (current_play_enabled == 0)) {
       debug(2, "Play stopped.");
 #ifdef CONFIG_METADATA
       pthread_mutex_lock_and_cleanup_push(&conn->flush_mutex);
@@ -252,7 +256,7 @@ void *rtp_buffered_audio_processor(void *arg) {
       reset_buffer(conn); // stop play ASAP
     }
 
-    play_enabled = conn->ap2_play_enabled;
+    play_enabled = current_play_enabled;
 
     // now, if get_next_block is non-zero, read a block. We may flush or use it
 

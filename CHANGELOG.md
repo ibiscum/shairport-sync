@@ -6,6 +6,8 @@
 - Friendly-fork release version set to `5.6.4+ibiscum.1` (SemVer build metadata style).
 
 ### Fixed
+- `ap2_buffered_audio_processor.c`
+  - Removed unsynchronized reads of `ap2_play_enabled` by taking the value under `flush_mutex` before play-state transition checks, matching the documented lock contract for that field.
 - `shairport.c`
   - Replaced unbounded `strcpy`/`strcat` path construction with checked `snprintf` for default metadata pipe, PID directory, and configuration file paths; now fails explicitly if a path would overflow its buffer.
 - `BUILD.md`
