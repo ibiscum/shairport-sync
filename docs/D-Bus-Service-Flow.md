@@ -1,4 +1,4 @@
-# D-Bus Service Flow (`dbus-service.c`)
+# D-Bus Service Flow
 
 ## Purpose
 

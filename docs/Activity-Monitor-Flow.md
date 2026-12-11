@@ -1,4 +1,4 @@
-# Activity Monitor: Purpose and Flow
+# Activity Monitor Flow
 
 ## Purpose
 

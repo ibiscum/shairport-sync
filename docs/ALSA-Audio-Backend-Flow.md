@@ -1,9 +1,9 @@
 # ALSA Audio Backend Flow
 
-## File
+## Implementation
 
-- Source file: [audio_alsa.c](../audio_alsa.c)
-- Backend object: [audio_alsa](../audio_alsa.c#L120)
+- Source file: [audio_alsa.c](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c)
+- Backend object: [audio_alsa](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L120)
 
 ## Purpose
 
@@ -21,16 +21,16 @@ It is responsible for:
 
 The backend exports an audio_output function table:
 
-- init: [init](../audio_alsa.c#L1179)
-- deinit: [deinit](../audio_alsa.c#L1633)
-- prepare: [prepare](../audio_alsa.c#L1655)
-- get_configuration: [get_configuration](../audio_alsa.c#L2433)
-- configure: [configure](../audio_alsa.c#L1603)
-- play: [play](../audio_alsa.c#L2145)
-- flush: [flush](../audio_alsa.c#L2183)
-- stop: [stop](../audio_alsa.c#L2197)
-- delay/stats: [delay](../audio_alsa.c#L1903), [stats](../audio_alsa.c#L1935)
-- volume/mute (when available): [volume](../audio_alsa.c#L2250), [mute](../audio_alsa.c#L2255)
+- init: [init](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1179)
+- deinit: [deinit](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1633)
+- prepare: [prepare](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1655)
+- get_configuration: [get_configuration](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2433)
+- configure: [configure](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1603)
+- play: [play](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2145)
+- flush: [flush](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2183)
+- stop: [stop](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2197)
+- delay/stats: [delay](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1903), [stats](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1935)
+- volume/mute (when available): [volume](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2250), [mute](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2255)
 
 ## State Model
 
@@ -40,7 +40,7 @@ Backend state is tracked with:
 - abm_connected
 - abm_playing
 
-Defined near [alsa_backend_state](../audio_alsa.c#L57).
+Defined near [alsa_backend_state](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L57).
 
 ## Possible Transitions
 
@@ -87,20 +87,20 @@ Invalid direct transitions (must not happen):
 
 ## Startup and Configuration Flow
 
-1. [init](../audio_alsa.c#L1179)
+1. [init](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1179)
 - Sets backend defaults (mmap policy, stall limits, standby behavior).
 - Reads configuration options and command-line overrides.
-- Starts [alsa_buffer_monitor_thread_code](../audio_alsa.c#L2269).
+- Starts [alsa_buffer_monitor_thread_code](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2269).
 
-2. [prepare](../audio_alsa.c#L1655)
-- Calls [get_permissible_configuration_settings](../audio_alsa.c#L249).
+2. [prepare](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1655)
+- Calls [get_permissible_configuration_settings](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L249).
 - Builds a compatibility table for channel/rate/format combinations.
 
-3. [get_configuration](../audio_alsa.c#L2433)
+3. [get_configuration](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2433)
 - Verifies output device availability.
 - Selects best compatible encoded format through the shared chooser.
 
-4. [configure](../audio_alsa.c#L1603)
+4. [configure](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1603)
 - Re-opens ALSA if output format changed.
 - Exposes channel map string when available.
 
@@ -108,8 +108,8 @@ Invalid direct transitions (must not happen):
 
 Open sequence is split across:
 
-- [do_open](../audio_alsa.c#L2064)
-- [actual_open_alsa_device](../audio_alsa.c#L702)
+- [do_open](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2064)
+- [actual_open_alsa_device](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L702)
 
 Key actions:
 
@@ -125,40 +125,40 @@ Key actions:
 
 Mixer setup is prepared via:
 
-- [prepare_mixer](../audio_alsa.c#L1058)
-- [open_mixer](../audio_alsa.c#L644)
+- [prepare_mixer](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1058)
+- [open_mixer](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L644)
 
 Volume/mute handling:
 
-- External volume requests call [volume](../audio_alsa.c#L2250) -> [do_volume](../audio_alsa.c#L2209).
-- External mute requests call [mute](../audio_alsa.c#L2255) -> [set_mute_state](../audio_alsa.c#L1664).
+- External volume requests call [volume](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2250) -> [do_volume](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2209).
+- External mute requests call [mute](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2255) -> [set_mute_state](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1664).
 - Hardware mute is used only when available and allowed by configuration.
 
 ## Playback and Error Recovery
 
 Playback path:
 
-- [play](../audio_alsa.c#L2145) ensures open state and calls [do_play](../audio_alsa.c#L1979).
-- [do_play](../audio_alsa.c#L1979) writes frames and updates counters.
+- [play](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2145) ensures open state and calls [do_play](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1979).
+- [do_play](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1979) writes frames and updates counters.
 
 Recovery behavior:
 
 - Handles underrun (EPIPE) via snd_pcm_recover.
 - Handles suspended stream (ESTRPIPE) via resume/prepare.
 - Tracks discontinuities using frames_sent_break_occurred.
-- Flags unfixable conditions through [handle_unfixable_error](../audio_alsa.c#L212).
+- Flags unfixable conditions through [handle_unfixable_error](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L212).
 
 ## Delay and Synchronization Data
 
 Delay engines:
 
-- Standard: [standard_delay_and_status](../audio_alsa.c#L1703).
-- Precision timestamp aware: [precision_delay_and_status](../audio_alsa.c#L1732).
+- Standard: [standard_delay_and_status](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1703).
+- Precision timestamp aware: [precision_delay_and_status](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1732).
 
 Public reporting entry points:
 
-- [delay](../audio_alsa.c#L1903)
-- [stats](../audio_alsa.c#L1935)
+- [delay](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1903)
+- [stats](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1935)
 
 Precision mode can account for elapsed frames since last driver timestamp update and includes DAC stall observation logic.
 
@@ -166,7 +166,7 @@ Precision mode can account for elapsed frames since last driver timestamp update
 
 Thread entry:
 
-- [alsa_buffer_monitor_thread_code](../audio_alsa.c#L2269)
+- [alsa_buffer_monitor_thread_code](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2269)
 
 Behavior:
 
@@ -178,9 +178,9 @@ Behavior:
 
 ## Shutdown
 
-- [flush](../audio_alsa.c#L2183) drops/prepares stream unless keep_dac_busy is active.
-- [stop](../audio_alsa.c#L2197) closes device unless keep_dac_busy is active.
-- [deinit](../audio_alsa.c#L1633) closes device, cancels monitor thread, joins it, and frees backend resources.
+- [flush](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2183) drops/prepares stream unless keep_dac_busy is active.
+- [stop](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2197) closes device unless keep_dac_busy is active.
+- [deinit](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1633) closes device, cancels monitor thread, joins it, and frees backend resources.
 
 ## Short Sequence Diagram
 
@@ -211,12 +211,12 @@ sequenceDiagram
 
 ## Practical Reading Order
 
-1. [audio_alsa](../audio_alsa.c#L120)
-2. [init](../audio_alsa.c#L1179)
-3. [prepare](../audio_alsa.c#L1655)
-4. [get_configuration](../audio_alsa.c#L2433)
-5. [configure](../audio_alsa.c#L1603)
-6. [do_open](../audio_alsa.c#L2064) and [actual_open_alsa_device](../audio_alsa.c#L702)
-7. [play](../audio_alsa.c#L2145) and [do_play](../audio_alsa.c#L1979)
-8. [delay](../audio_alsa.c#L1903) and [stats](../audio_alsa.c#L1935)
-9. [flush](../audio_alsa.c#L2183), [stop](../audio_alsa.c#L2197), [deinit](../audio_alsa.c#L1633)
+1. [audio_alsa](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L120)
+2. [init](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1179)
+3. [prepare](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1655)
+4. [get_configuration](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2433)
+5. [configure](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1603)
+6. [do_open](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2064) and [actual_open_alsa_device](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L702)
+7. [play](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2145) and [do_play](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1979)
+8. [delay](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1903) and [stats](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1935)
+9. [flush](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2183), [stop](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L2197), [deinit](https://github.com/ibiscum/shairport-sync/blob/master/audio_alsa.c#L1633)
