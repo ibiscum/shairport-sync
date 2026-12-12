@@ -57,7 +57,11 @@ check_PROGRAMS = \
 	test_rtp_minimal \
 	test_tinyhttp_parser_regression \
 	test_pair_api_regression \
-	test_pair_tlv_regression
+	test_pair_tlv_regression \
+	test_audio_bitrate \
+	test_metadata_queue \
+	test_pc_queue_header_api_contract \
+	test_shairport_cli_regression
 if USE_METADATA_HUB
 check_PROGRAMS += test_metadata_hub
 endif
@@ -404,3 +408,29 @@ test_pair_tlv_regression_SOURCES = \
 	$(top_srcdir)/pair_ap/pair-tlv.c
 test_pair_tlv_regression_LDFLAGS = -pthread
 test_pair_tlv_regression_LDADD = $(CMOCKA_LIBS)
+
+test_audio_bitrate_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
+test_audio_bitrate_SOURCES = \
+	test_audio_bitrate.c \
+	test_audio_bitrate_stubs.c \
+	$(top_srcdir)/metadata/audio_bitrate.c
+test_audio_bitrate_LDFLAGS = -pthread
+test_audio_bitrate_LDADD = $(CMOCKA_LIBS)
+
+test_metadata_queue_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
+test_metadata_queue_SOURCES = test_metadata_queue.c
+test_metadata_queue_LDFLAGS = -pthread
+test_metadata_queue_LDADD = $(CMOCKA_LIBS)
+
+test_pc_queue_header_api_contract_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
+test_pc_queue_header_api_contract_SOURCES = test_pc_queue_header_api_contract.c
+test_pc_queue_header_api_contract_LDFLAGS = -pthread
+test_pc_queue_header_api_contract_LDADD = $(CMOCKA_LIBS)
+
+test_shairport_cli_regression_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
+test_shairport_cli_regression_CPPFLAGS = $(AM_CPPFLAGS) -I$(top_srcdir) -I$(top_builddir) \
+	$(CMOCKA_CFLAGS) -DABS_TOP_BUILDDIR='"$(abs_top_builddir)"'
+test_shairport_cli_regression_SOURCES = test_shairport_cli_regression.c
+test_shairport_cli_regression_LDFLAGS = -pthread
+test_shairport_cli_regression_LDADD = $(CMOCKA_LIBS)
+test_shairport_cli_regression_DEPENDENCIES = $(top_builddir)/shairport-sync$(EXEEXT)

@@ -47,7 +47,7 @@ int pb_read_varint(const uint8_t *buf, size_t len, size_t *pos, uint64_t *out);
 int pb_next(const uint8_t *buf, size_t len, size_t *pos, pb_field *f);
 
 // looks through a message for the last field with the given number and wire type; returns 1 and
-// fills in f if there is one, 0 if not (or if the message is malformed before it)
+// fills in f if there is one, 0 if not found, -1 if the message is malformed
 int pb_find(const uint8_t *buf, size_t len, uint32_t field, uint32_t wire, pb_field *f);
 
 // log a human-readable rendering of a message at the given debug level (nesting limited)

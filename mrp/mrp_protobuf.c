@@ -35,12 +35,17 @@ int pb_read_varint(const uint8_t *buf, size_t len, size_t *pos, uint64_t *out) {
   size_t p = *pos;
   while (p < len && shift < 64) {
     uint8_t c = buf[p++];
-    r |= (uint64_t)(c & 0x7f) << shift;
+    uint8_t payload = c & 0x7f;
+    if (shift == 63 && payload > 1)
+      return -1;
+    r |= (uint64_t)payload << shift;
     if ((c & 0x80) == 0) {
       *pos = p;
       *out = r;
       return 0;
     }
+    if (shift == 63)
+      return -1;
     shift += 7;
   }
   return -1;
@@ -101,11 +106,14 @@ int pb_find(const uint8_t *buf, size_t len, uint32_t field, uint32_t wire, pb_fi
   size_t pos = 0;
   pb_field g;
   int found = 0;
-  while (pb_next(buf, len, &pos, &g) == 1)
+  int r;
+  while ((r = pb_next(buf, len, &pos, &g)) == 1)
     if (g.field == field && g.wire == wire) {
       *f = g;
       found = 1;
     }
+  if (r < 0)
+    return -1;
   return found;
 }
 

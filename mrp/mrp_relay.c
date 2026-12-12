@@ -313,17 +313,17 @@ static void log_relayed(rtsp_conn_info *conn, int to_source, int controller_stre
     }
     char detail[128] = "";
     pb_field ext, g;
-    if (type == MRP_TYPE_SEND_COMMAND && pb_find(m, ml, MRP_EXT_SEND_COMMAND, 2, &ext) &&
-        pb_find(ext.data, ext.length, 1, 0, &g))
+    if (type == MRP_TYPE_SEND_COMMAND && pb_find(m, ml, MRP_EXT_SEND_COMMAND, 2, &ext) == 1 &&
+        pb_find(ext.data, ext.length, 1, 0, &g) == 1)
       snprintf(detail, sizeof(detail), ", command %llu (%s)", (unsigned long long)g.value,
                mrp_command_name(g.value));
     else if (type == MRP_TYPE_SEND_COMMAND_RESULT &&
-             pb_find(m, ml, MRP_EXT_SEND_COMMAND_RESULT, 2, &ext)) {
+             pb_find(m, ml, MRP_EXT_SEND_COMMAND_RESULT, 2, &ext) == 1) {
       // SendCommandResultMessage: sendError (1), handlerReturnStatus (2)
       unsigned long long send_error = 0, status = 0;
-      if (pb_find(ext.data, ext.length, 1, 0, &g))
+      if (pb_find(ext.data, ext.length, 1, 0, &g) == 1)
         send_error = g.value;
-      if (pb_find(ext.data, ext.length, 2, 0, &g))
+      if (pb_find(ext.data, ext.length, 2, 0, &g) == 1)
         status = g.value;
       snprintf(detail, sizeof(detail), ", sendError %llu, handlerReturnStatus %llu", send_error,
                status);

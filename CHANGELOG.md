@@ -6,6 +6,17 @@
 - Friendly-fork release version set to `5.8.2-ibiscum.1` (SemVer pre-release suffix style).
 
 ### Fixed
+- `configure.ac`, `Makefile.am`
+  - Made cmocka the standard mandatory test framework by removing the `--with-cmocka-tests` configure option.
+  - Cmocka is now required at configure time, and top-level test targets/subdirectories are always enabled.
+  - Fixed `Makefile.am` `SUBDIRS` conditional indentation so automake correctly recurses into `tests/` during `make check`.
+- `Makefile.am`, `tests/Makefile.am`
+  - Moved the four top-level cmocka checks (`test_audio_bitrate`, `test_metadata_queue`, `test_pc_queue_header_api_contract`, `test_shairport_cli_regression`) into `tests/` so all unit tests run from the tests subdirectory.
+- `tests/test_mdns_minimal.c`
+  - Updated remaining `mdns_register()` calls to the current two-argument API (`mdns_register(NULL, NULL)`), fixing `make check` build failures.
+- `mrp/mrp_protobuf.c`, `mrp/mrp_protobuf.h`, `mrp/mrp_relay.c`
+  - Hardened varint parsing to reject malformed 64-bit overflow encodings instead of accepting truncated values.
+  - Updated `pb_find(...)` to report malformed protobuf input as `-1` and adjusted MRP relay call sites to treat only `== 1` as success.
 - `ap2_buffered_audio_processor.c`
   - Removed unsynchronized reads of `ap2_play_enabled` by taking the value under `flush_mutex` before play-state transition checks, matching the documented lock contract for that field.
 - `shairport.c`
