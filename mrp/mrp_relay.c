@@ -303,7 +303,8 @@ static void log_relayed(rtsp_conn_info *conn, int to_source, int controller_stre
     size_t ident_length = 0;
     size_t p = 0;
     pb_field f;
-    while (pb_next(m, ml, &p, &f) == 1) {
+    int parse_rc;
+    while ((parse_rc = pb_next(m, ml, &p, &f)) == 1) {
       if (f.field == 1 && f.wire == 0)
         type = f.value;
       else if (f.field == 2 && f.wire == 2) {
@@ -332,6 +333,9 @@ static void log_relayed(rtsp_conn_info *conn, int to_source, int controller_stre
           conn->connection_number, mrp_peer_name(conn), route,
           type == 0 ? "ACKNOWLEDGE" : mrp_type_name(type), (unsigned long long)type, ml,
           (int)ident_length, ident != NULL ? (const char *)ident : "", detail);
+    if (parse_rc < 0)
+      debug(2, "Connection %d (\"%s\"): MRP: %s: malformed protobuf message body.",
+            conn->connection_number, mrp_peer_name(conn), route);
     if (MRP_LOG_RELAYED_FIELDS_LEVEL > 0)
       pb_dump(MRP_LOG_RELAYED_FIELDS_LEVEL, prefix, m, ml);
   }
@@ -408,7 +412,7 @@ typedef struct {
 } pb_buf;
 
 static void pb_raw(pb_buf *b, const void *p, size_t n) {
-  if (b->bad || b->used + n > b->size) {
+  if (b->bad || b->used > b->size || n > b->size - b->used) {
     b->bad = 1;
     return;
   }

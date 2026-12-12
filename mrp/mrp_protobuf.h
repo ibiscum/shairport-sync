@@ -23,8 +23,8 @@
  * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
  * OTHER DEALINGS IN THE SOFTWARE.
  */
-#ifndef _MRP_PROTOBUF_H
-#define _MRP_PROTOBUF_H
+#ifndef MRP_PROTOBUF_H
+#define MRP_PROTOBUF_H
 
 // A very small, bounds-checked protobuf reader, just enough to log the
 // MediaRemote (MRP) messages carried by AirPlay 2 remote-control connections.

@@ -5,7 +5,15 @@
 ### Release
 - Friendly-fork release version set to `5.8.2-ibiscum.1` (SemVer pre-release suffix style).
 
-### Fixed
+### 2026-12-12
+
+#### Fixed
+- `mrp/mrp_relay.h`
+  - Replaced the reserved include-guard identifier with a non-reserved guard macro (`MRP_RELAY_H`).
+- `player.h`
+  - Moved AP2 source identity fields (`ap2_client_model`, `ap2_client_os_build`, `ap2_client_session_uuid`) out of `CONFIG_MRP_RELAY`-only struct scope so MRP relay code and tooling see a consistent `rtsp_conn_info` layout.
+- `mrp/mrp_protobuf.h`
+  - Replaced the reserved include-guard identifier with a non-reserved guard macro (`MRP_PROTOBUF_H`).
 - `configure.ac`, `Makefile.am`
   - Made cmocka the standard mandatory test framework by removing the `--with-cmocka-tests` configure option.
   - Cmocka is now required at configure time, and top-level test targets/subdirectories are always enabled.
@@ -17,6 +25,16 @@
 - `mrp/mrp_protobuf.c`, `mrp/mrp_protobuf.h`, `mrp/mrp_relay.c`
   - Hardened varint parsing to reject malformed 64-bit overflow encodings instead of accepting truncated values.
   - Updated `pb_find(...)` to report malformed protobuf input as `-1` and adjusted MRP relay call sites to treat only `== 1` as success.
+- `mrp/mrp_relay.c`
+  - Hardened internal protobuf writer bounds checks to avoid `size_t` overflow in append arithmetic.
+  - Detects malformed top-level protobuf envelopes during relay logging and emits an explicit malformed-message debug line.
+
+#### Documentation
+- Added `docs/MRP-Relay-Flow.md` describing relay purpose, stream mapping, source/controller message flow, and safety/error behavior in `mrp/mrp_relay.c`.
+- Updated `docs/README.md` to include the new MRP relay flow note.
+- Added Mermaid diagrams to `docs/MRP-Protobuf-Flow.md` and `docs/MRP-Relay-Flow.md` to visualize protobuf parsing and controller/source relay flow.
+
+### Fixed
 - `ap2_buffered_audio_processor.c`
   - Removed unsynchronized reads of `ap2_play_enabled` by taking the value under `flush_mutex` before play-state transition checks, matching the documented lock contract for that field.
 - `shairport.c`
@@ -209,6 +227,8 @@
   - Added regression coverage for malformed chunk truncation, parse rollback behavior on error, and null-input guard paths.
 
 ### Documentation
+- Added `docs/MRP-Protobuf-Flow.md` describing the purpose, API behavior, safety constraints, and relay call flow of `mrp/mrp_protobuf.c`.
+- Updated `docs/README.md` index to include the new MRP protobuf flow note.
 - Corrected multiple inconsistencies and stale references across flow and setup documentation:
   - `docs/Activity-Monitor-Flow.md`
   - `docs/ALSA-Audio-Backend-Flow.md`

@@ -23,8 +23,8 @@
  * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
  * OTHER DEALINGS IN THE SOFTWARE.
  */
-#ifndef _MRP_RELAY_H
-#define _MRP_RELAY_H
+#ifndef MRP_RELAY_H
+#define MRP_RELAY_H
 
 #include "player.h"
 #include "rtsp.h"

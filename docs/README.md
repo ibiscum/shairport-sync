@@ -8,6 +8,8 @@ This index links to architecture and flow notes in this folder.
 - [Player-Flow.md](Player-Flow.md)
 - [RTP-Flow.md](RTP-Flow.md)
 - [RTSP-Flow.md](RTSP-Flow.md)
+- [MRP-Protobuf-Flow.md](MRP-Protobuf-Flow.md)
+- [MRP-Relay-Flow.md](MRP-Relay-Flow.md)
 - [TinyHTTP-Parser-Flow.md](TinyHTTP-Parser-Flow.md)
 - [Activity-Monitor-Flow.md](Activity-Monitor-Flow.md)
 - [Common-Utilities-Flow.md](Common-Utilities-Flow.md)

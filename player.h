@@ -525,12 +525,12 @@ typedef struct {
   uint64_t compression;
   unsigned char *session_key; // needs to be free'd at the end
   char *ap2_client_name;      // needs to be free'd at teardown phase 2
-#ifdef CONFIG_MRP_RELAY
-  int sender_supports_relay;  // 1 if the SETUP said senderSupportsRelay is true
   // what the source said about itself in its initial SETUP; used to describe it in a DEVICE_INFO
   char *ap2_client_model;        // "model", e.g. "iPhone16,2" -- needs to be free'd
   char *ap2_client_os_build;     // "osBuildVersion", e.g. "24B156" -- needs to be free'd
   char *ap2_client_session_uuid; // "sessionCorrelationUUID" -- needs to be free'd
+#ifdef CONFIG_MRP_RELAY
+  int sender_supports_relay;  // 1 if the SETUP said senderSupportsRelay is true
 #endif
   volatile int ap2_record_received; // set when a RECORD (AP2) has been received on this connection
   uint64_t type;                  // 96 (Realtime Audio), 103 (Buffered Audio), 130 (Remote Control)
