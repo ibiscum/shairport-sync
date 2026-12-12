@@ -1,7 +1,11 @@
 # Process this file with autoconf to produce a configure script.
 
 AC_PREREQ([2.50])
+<<<<<<< HEAD
 AC_INIT([shairport-sync], [5.8.2-ibiscum.1], [4265913+mikebrady@users.noreply.github.com])
+=======
+AC_INIT([shairport-sync], [5.8.3-dev], [4265913+mikebrady@users.noreply.github.com])
+>>>>>>> mikebrady-development
 : ${CFLAGS="-O3"}
 : ${CXXFLAGS="-O3"}
 AM_INIT_AUTOMAKE([subdir-objects])
@@ -47,6 +51,7 @@ PKG_PROG_PKG_CONFIG([0.9.0])
 PKG_CHECK_MODULES([CMOCKA], [cmocka],,
   [AC_MSG_ERROR([cmocka is required to build the test suite -- libcmocka-dev suggested!])])
 AM_CONDITIONAL([USE_CMOCKA_TESTS], [true])
+<<<<<<< HEAD
 
 AC_ARG_WITH([cmocka-tests],
   [AS_HELP_STRING([--with-cmocka-tests],[build cmocka unit tests])],
@@ -58,6 +63,8 @@ if test "x$with_cmocka_tests" = "xyes" ; then
     [AC_MSG_ERROR([cmocka tests requested but cmocka was not found -- libcmocka-dev suggested!])])
 fi
 AM_CONDITIONAL([USE_CMOCKA_TESTS], [test "x$with_cmocka_tests" = "xyes"])
+=======
+>>>>>>> mikebrady-development
 
 AC_ARG_WITH([cmocka-tests],
   [AS_HELP_STRING([--with-cmocka-tests],[build cmocka unit tests])],

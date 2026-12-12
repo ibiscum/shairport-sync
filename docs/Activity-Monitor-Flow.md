@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 # Activity Monitor Flow
+=======
+# Activity Monitor: Purpose and Flow
+>>>>>>> mikebrady-development
 
 ## Purpose
 

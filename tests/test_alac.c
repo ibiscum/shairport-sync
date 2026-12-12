@@ -164,6 +164,7 @@ static void test_alac_decode_frame_stereo_uncompressed_16bit(void **state) {
   alac_free(alac);
 }
 
+<<<<<<< HEAD
 static void test_alac_decode_frame_mono_uncompressed_16bit_without_hassize(void **state) {
   (void)state;
   alac_file *alac = alac_create(16, 1);
@@ -263,16 +264,21 @@ static void test_alac_decode_frame_mono_uncompressed_unimplemented_sample_size_r
   alac_free(alac);
 }
 
+=======
+>>>>>>> mikebrady-development
 int main(void) {
   const struct CMUnitTest tests[] = {
       cmocka_unit_test(test_alac_create_initializes_fields),
       cmocka_unit_test(test_alac_set_info_parses_values_and_allocates_buffers),
       cmocka_unit_test(test_alac_decode_frame_mono_uncompressed_16bit),
       cmocka_unit_test(test_alac_decode_frame_stereo_uncompressed_16bit),
+<<<<<<< HEAD
       cmocka_unit_test(test_alac_decode_frame_mono_uncompressed_16bit_without_hassize),
       cmocka_unit_test(test_alac_decode_frame_invalid_channel_returns_zero),
       cmocka_unit_test(test_alac_decode_frame_output_buffer_too_small_returns_zero),
       cmocka_unit_test(test_alac_decode_frame_mono_uncompressed_unimplemented_sample_size_returns_zero),
+=======
+>>>>>>> mikebrady-development
   };
 
   return cmocka_run_group_tests(tests, NULL, NULL);

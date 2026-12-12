@@ -146,7 +146,10 @@ void *activity_monitor_thread_code(void *arg) {
   pthread_cleanup_push(activity_thread_cleanup_handler, arg);
 
   int rc;
+<<<<<<< HEAD
   int terminate = 0;
+=======
+>>>>>>> mikebrady-development
   uint64_t sec;
   uint64_t nsec;
   struct timespec time_for_wait;

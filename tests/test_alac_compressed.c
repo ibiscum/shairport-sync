@@ -234,6 +234,7 @@ static void test_alac_decode_frame_stereo_compressed_24bit_weighted_with_uncompr
   alac_free(alac);
 }
 
+<<<<<<< HEAD
 static void test_alac_decode_frame_mono_compressed_unhandled_prediction_type_returns_zero(
     void **state) {
   (void)state;
@@ -305,6 +306,8 @@ static void test_alac_decode_frame_mono_compressed_clz_zero_history_blocksize_is
   alac_free(alac);
 }
 
+=======
+>>>>>>> mikebrady-development
 int main(void) {
   const struct CMUnitTest tests[] = {
       cmocka_unit_test(test_alac_decode_frame_mono_compressed_16bit),
@@ -312,9 +315,12 @@ int main(void) {
       cmocka_unit_test(test_alac_decode_frame_mono_compressed_zero_block_and_raw_path),
       cmocka_unit_test(
           test_alac_decode_frame_stereo_compressed_24bit_weighted_with_uncompressed_bytes),
+<<<<<<< HEAD
       cmocka_unit_test(
           test_alac_decode_frame_mono_compressed_unhandled_prediction_type_returns_zero),
       cmocka_unit_test(test_alac_decode_frame_mono_compressed_clz_zero_history_blocksize_is_bounded),
+=======
+>>>>>>> mikebrady-development
   };
 
   return cmocka_run_group_tests(tests, NULL, NULL);

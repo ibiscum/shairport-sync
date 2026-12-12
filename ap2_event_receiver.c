@@ -39,7 +39,15 @@
 #include "metadata/core.h"
 #endif
 
+<<<<<<< HEAD
 #ifdef CONFIG_AIRPLAY_2
+=======
+#ifdef CONFIG_MRP_RELAY
+#include "mrp/mrp_relay.h"
+// how long to wait after the RECORD before asking the source for a session, in tenths of a second
+#define SESSION_CREATE_DELAY_AFTER_RECORD_DS 40
+#endif
+>>>>>>> mikebrady-development
 
 // will return -1 if there is an error, the port is not open or the response is not a valid
 // successful RTSP response, 0 if the port was closed and a positive number if okay
@@ -226,10 +234,57 @@ void *ap2_event_receiver(void *arg) {
           conn->connection_number, conn->event_socket, conn->event_channel_fd);
     pthread_cleanup_push(ap2_event_receiver_cleanup_handler, arg);
 
+<<<<<<< HEAD
     ssize_t update_info_result = ap2_event_send_update_info(conn);
     if (update_info_result < 0)
       debug(1, "Connection %d: could not send initial update-info on event channel.",
             conn->connection_number);
+=======
+    // A sender that has gone away without closing the connection (an iPhone that has moved out of
+    // Wi-Fi range, say) must not block whoever is sending on this channel: every send waits for the
+    // reply, and that thread may be the source's, so give up after a while.
+    {
+      struct timeval tv;
+      tv.tv_sec = 10;
+      tv.tv_usec = 0;
+      if (setsockopt(conn->event_channel_fd, SOL_SOCKET, SO_RCVTIMEO, (const char *)&tv,
+                     sizeof(tv)) != 0)
+        debug(1, "Connection %d: could not set a receive timeout on the event channel.",
+              conn->connection_number);
+      if (setsockopt(conn->event_channel_fd, SOL_SOCKET, SO_SNDTIMEO, (const char *)&tv,
+                     sizeof(tv)) != 0)
+        debug(1, "Connection %d: could not set a send timeout on the event channel.",
+              conn->connection_number);
+      int on = 1;
+      setsockopt(conn->event_channel_fd, SOL_SOCKET, SO_KEEPALIVE, (const char *)&on, sizeof(on));
+#if defined(TCP_KEEPIDLE) && defined(TCP_KEEPINTVL) && defined(TCP_KEEPCNT)
+      int idle = 15, interval = 5, count = 3;
+      setsockopt(conn->event_channel_fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
+      setsockopt(conn->event_channel_fd, IPPROTO_TCP, TCP_KEEPINTVL, &interval, sizeof(interval));
+      setsockopt(conn->event_channel_fd, IPPROTO_TCP, TCP_KEEPCNT, &count, sizeof(count));
+#endif
+#ifdef TCP_USER_TIMEOUT
+      unsigned int user_timeout = 20000; // milliseconds that sent data may stay unacknowledged
+      setsockopt(conn->event_channel_fd, IPPROTO_TCP, TCP_USER_TIMEOUT, &user_timeout,
+                 sizeof(user_timeout));
+#endif
+    }
+
+    // Instead of an updateInfo, ask the source to open a MediaRemote session, as an AirPort Express
+    // does. Only a PTP source that has said it supports relays is asked; a remote-control-only
+    // connection is a controller's, not a source's.
+    // A source refuses (400) a session request that arrives before its RECORD, so wait for the
+    // RECORD, and then a little longer: an AirPort Express asked about 4 seconds after it.
+#ifdef CONFIG_MRP_RELAY
+    if ((conn->airplay_stream_category == ptp_stream) && conn->sender_supports_relay) {
+      while (conn->ap2_record_received == 0)
+        usleep(100000); // a cancellation point
+      for (int i = 0; i < SESSION_CREATE_DELAY_AFTER_RECORD_DS; i++)
+        usleep(100000);
+      mrp_relay_send_session_create(conn);
+    }
+#endif
+>>>>>>> mikebrady-development
 
     while (1) {
       usleep(100000);

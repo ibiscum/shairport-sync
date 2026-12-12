@@ -1,9 +1,16 @@
 # Pipe Audio Backend Flow
 
+<<<<<<< HEAD
 ## Implementation
 
 - Source file: [audio_pipe.c](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c)
 - Backend object: [audio_pipe](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L178)
+=======
+## File
+
+- Source file: [audio_pipe.c](../audio_pipe.c)
+- Backend object: [audio_pipe](../audio_pipe.c#L178)
+>>>>>>> mikebrady-development
 
 ## Purpose
 
@@ -17,6 +24,7 @@ It is useful for:
 
 ## Main Control Surface
 
+<<<<<<< HEAD
 Callbacks exported by [audio_pipe](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L178):
 
 - help: [help](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L154)
@@ -27,6 +35,18 @@ Callbacks exported by [audio_pipe](https://github.com/ibiscum/shairport-sync/blo
 - configure: [configure](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L165)
 - play: [play](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L73)
 - stop: [stop](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L97)
+=======
+Callbacks exported by [audio_pipe](../audio_pipe.c#L178):
+
+- help: [help](../audio_pipe.c#L154)
+- init: [init](../audio_pipe.c#L101)
+- deinit: [deinit](../audio_pipe.c#L152)
+- get_configuration: [get_configuration](../audio_pipe.c#L158)
+- configure: [configure](../audio_pipe.c#L165)
+- start: [start](../audio_pipe.c#L51)
+- play: [play](../audio_pipe.c#L73)
+- stop: [stop](../audio_pipe.c#L97)
+>>>>>>> mikebrady-development
 
 Not implemented in this backend:
 
@@ -35,16 +55,28 @@ Not implemented in this backend:
 ## Runtime Model
 
 1. Pipe endpoint state
+<<<<<<< HEAD
 - FIFO path in [pipename](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L48), defaulting to [default_pipe_name](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L49).
 - Writer file descriptor in [fd](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L44).
 
 2. Frame size state
 - [bytes_per_frame](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L46) is set in [configure](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L165).
+=======
+- FIFO path in [pipename](../audio_pipe.c#L48), defaulting to [default_pipe_name](../audio_pipe.c#L49).
+- Writer file descriptor in [fd](../audio_pipe.c#L44).
+
+2. Frame size state
+- [bytes_per_frame](../audio_pipe.c#L46) is set in [configure](../audio_pipe.c#L165).
+>>>>>>> mikebrady-development
 - play() uses this to compute write size from sample count.
 
 ## Initialization Flow
 
+<<<<<<< HEAD
 [init](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L101):
+=======
+[init](../audio_pipe.c#L101):
+>>>>>>> mikebrady-development
 
 1. Sets backend defaults for buffer length and latency offset.
 2. Parses backend audio options with fixed defaults:
@@ -89,8 +121,13 @@ Current status (as observed in practice and consistent with packing code):
 - With Snapserver configured for `sampleformat=...:24:...`, both combinations can sound distorted.
 
 Verification references:
+<<<<<<< HEAD
 - Shairport Sync sample sizes: [sps_format_sample_size_array](https://github.com/ibiscum/shairport-sync/blob/master/common.c#L135)
 - Shairport Sync byte packing: [process_sample](https://github.com/ibiscum/shairport-sync/blob/master/player.c#L2010)
+=======
+- Shairport Sync sample sizes: [sps_format_sample_size_array](../common.c#L135)
+- Shairport Sync byte packing: [process_sample](../player.c#L2010)
+>>>>>>> mikebrady-development
 - Snapserver `bits=24` sample size handling: <https://github.com/snapcast/snapcast/blob/develop/common/sample_format.cpp>
 
 ### Recommended Stable Setup (Shairport Sync + Snapserver)
@@ -158,25 +195,43 @@ Interpretation:
 
 ## Configuration Flow
 
+<<<<<<< HEAD
 [get_configuration](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L158):
 
 - Uses generic `search_for_suitable_configuration(...)` without backend-specific checks.
 
 [configure](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L165):
+=======
+[get_configuration](../audio_pipe.c#L158):
+
+- Uses generic `search_for_suitable_configuration(...)` without backend-specific checks.
+
+[configure](../audio_pipe.c#L165):
+>>>>>>> mikebrady-development
 
 1. Derives bytes per sample from encoded output format.
 2. Computes `bytes_per_frame = bytes_per_sample * channels`.
 3. Returns EINVAL only if format size is unknown (with fallback size used internally).
 
+<<<<<<< HEAD
 ## Prepare and Write Flow
 
 [prepare](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L51):
+=======
+## Start and Write Flow
+
+[start](../audio_pipe.c#L51):
+>>>>>>> mikebrady-development
 
 - Attempts non-blocking open of FIFO for writing.
 - Treats ENXIO as non-fatal (no reader attached yet).
 - Logs warning only for other open errors.
 
+<<<<<<< HEAD
 [play](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L73):
+=======
+[play](../audio_pipe.c#L73):
+>>>>>>> mikebrady-development
 
 1. If FIFO is not open, retries opening it.
 2. If open, computes bytes to write from sample count and `bytes_per_frame`.
@@ -190,11 +245,19 @@ Behavior with no reader:
 
 ## Stop and Shutdown
 
+<<<<<<< HEAD
 [stop](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L97):
 
 - Intentionally does not close FIFO between play sessions.
 
 [deinit](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L152):
+=======
+[stop](../audio_pipe.c#L97):
+
+- Intentionally does not close FIFO between play sessions.
+
+[deinit](../audio_pipe.c#L152):
+>>>>>>> mikebrady-development
 
 - Closes writer file descriptor safely.
 
@@ -216,7 +279,11 @@ sequenceDiagram
     Player->>PipeBackend: init()
     PipeBackend->>FIFO: mkfifo(path)
     Player->>PipeBackend: configure(format)
+<<<<<<< HEAD
     Player->>PipeBackend: prepare()
+=======
+    Player->>PipeBackend: start()
+>>>>>>> mikebrady-development
     PipeBackend->>FIFO: open(O_WRONLY|O_NONBLOCK)
 
     loop streaming
@@ -233,6 +300,7 @@ sequenceDiagram
 
 ## Practical Reading Order
 
+<<<<<<< HEAD
 1. [audio_pipe](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L178)
 2. [init](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L101)
 3. [get_configuration](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L158)
@@ -241,3 +309,13 @@ sequenceDiagram
 6. [play](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L73)
 7. [stop](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L97)
 8. [deinit](https://github.com/ibiscum/shairport-sync/blob/master/audio_pipe.c#L152)
+=======
+1. [audio_pipe](../audio_pipe.c#L178)
+2. [init](../audio_pipe.c#L101)
+3. [get_configuration](../audio_pipe.c#L158)
+4. [configure](../audio_pipe.c#L165)
+5. [start](../audio_pipe.c#L51)
+6. [play](../audio_pipe.c#L73)
+7. [stop](../audio_pipe.c#L97)
+8. [deinit](../audio_pipe.c#L152)
+>>>>>>> mikebrady-development

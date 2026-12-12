@@ -254,7 +254,11 @@ $ sh user-service-install.sh
 ```
 This will run a few checks, install a user startup script and start Shairport Sync immediately. (Run `$ sh user-service-install.sh --dry-run` initially if you prefer...)
 
+<<<<<<< HEAD
 For a short PipeWire-focused user-service checklist (including boot-time start using lingering), see [User Service Setup (PipeWire)](docs/PipeWire-Audio-Backend-Flow.md#user-service-setup-pipewire).
+=======
+For a short PipeWire-focused user-service checklist (including boot-time start using lingering), see [User Service Setup (PipeWire)](documents/PipeWire-Audio-Backend-Flow.md#user-service-setup-pipewire).
+>>>>>>> mikebrady-development
 
 To view logs when running Shairport Sync as a user service:
 ```

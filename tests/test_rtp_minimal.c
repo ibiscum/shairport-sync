@@ -29,6 +29,7 @@ static void test_rtp_initialise_and_terminate(void **state) {
   rtp_terminate(&conn);
 }
 
+<<<<<<< HEAD
 static void test_rtp_terminate_while_running_keeps_mutex_valid(void **state) {
   (void)state;
   rtsp_conn_info conn;
@@ -46,6 +47,8 @@ static void test_rtp_terminate_while_running_keeps_mutex_valid(void **state) {
   rtp_terminate(&conn);
 }
 
+=======
+>>>>>>> mikebrady-development
 static void test_ntp_conversion_round_trip(void **state) {
   (void)state;
   rtsp_conn_info conn;
@@ -224,7 +227,10 @@ static void test_decipher_without_session_key_skips_ingest(void **state) {
   assert_int_equal(player_put_packet_call_count, 0);
 }
 
+<<<<<<< HEAD
 #ifdef CONFIG_AIRPLAY_2
+=======
+>>>>>>> mikebrady-development
 static void test_decipher_with_session_key_ingests_payload(void **state) {
   (void)state;
   rtsp_conn_info conn;
@@ -245,6 +251,7 @@ static void test_decipher_with_session_key_ingests_payload(void **state) {
   assert_int_equal(player_put_packet_last_timestamp, 123456);
   assert_int_equal(player_put_packet_last_len, 6);
 }
+<<<<<<< HEAD
 #endif
 
 #ifndef CONFIG_AIRPLAY_2
@@ -253,6 +260,8 @@ static void test_decipher_helpers_unavailable_without_airplay2(void **state) {
   assert_true(1);
 }
 #endif
+=======
+>>>>>>> mikebrady-development
 
 #ifdef CONFIG_AIRPLAY_2
 static void test_resend_ap2_without_remote_socket_skips_send(void **state) {
@@ -283,6 +292,7 @@ static void test_set_and_reset_ptp_anchor_info(void **state) {
   assert_int_equal(conn.anchor_rtptime, 1000U);
   assert_int_equal(conn.anchor_time, 2000ULL);
 
+<<<<<<< HEAD
   conn.long_time_notification_done = 1;
   conn.previous_ptp_offset = 123;
   conn.previous_ptp_clock_id = 456;
@@ -291,6 +301,10 @@ static void test_set_and_reset_ptp_anchor_info(void **state) {
   assert_int_equal(conn.long_time_notification_done, 0);
   assert_int_equal(conn.previous_ptp_offset, 0);
   assert_int_equal(conn.previous_ptp_clock_id, 0);
+=======
+  reset_ptp_anchor_info(&conn);
+  assert_int_equal(conn.anchor_remote_info_is_valid, 0);
+>>>>>>> mikebrady-development
 }
 
 static void test_get_ptp_anchor_local_time_info_clock_ok(void **state) {
@@ -332,11 +346,15 @@ static int setup(void **state) {
 int main(void) {
   const struct CMUnitTest tests[] = {
       cmocka_unit_test_setup(test_rtp_initialise_and_terminate, setup),
+<<<<<<< HEAD
       cmocka_unit_test_setup(test_rtp_terminate_while_running_keeps_mutex_valid, setup),
+=======
+>>>>>>> mikebrady-development
       cmocka_unit_test_setup(test_ntp_conversion_round_trip, setup),
       cmocka_unit_test_setup(test_reset_anchor_info_clears_ntp_validity, setup),
       cmocka_unit_test_setup(test_rtp_setup_marks_running_and_binds_ports, setup),
       cmocka_unit_test_setup(test_resend_when_not_running_sends_nothing, setup),
+<<<<<<< HEAD
       cmocka_unit_test_setup(test_resend_running_sends_request, setup),
       cmocka_unit_test_setup(test_resend_backoff_after_send_failure, setup),
 #ifdef CONFIG_AIRPLAY_2
@@ -349,6 +367,18 @@ int main(void) {
 #else
       cmocka_unit_test_setup(test_decipher_helpers_unavailable_without_airplay2, setup),
 #endif
+=======
+    cmocka_unit_test_setup(test_resend_running_sends_request, setup),
+    cmocka_unit_test_setup(test_resend_backoff_after_send_failure, setup),
+    cmocka_unit_test_setup(test_decipher_packet_too_short_is_rejected, setup),
+    cmocka_unit_test_setup(test_decipher_without_session_key_skips_ingest, setup),
+    cmocka_unit_test_setup(test_decipher_with_session_key_ingests_payload, setup),
+  #ifdef CONFIG_AIRPLAY_2
+    cmocka_unit_test_setup(test_resend_ap2_without_remote_socket_skips_send, setup),
+    cmocka_unit_test_setup(test_set_and_reset_ptp_anchor_info, setup),
+    cmocka_unit_test_setup(test_get_ptp_anchor_local_time_info_clock_ok, setup),
+  #endif
+>>>>>>> mikebrady-development
   };
 
   return cmocka_run_group_tests(tests, NULL, NULL);

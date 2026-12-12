@@ -1,10 +1,16 @@
+<<<<<<< HEAD
 #include <errno.h>
+=======
+>>>>>>> mikebrady-development
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <string.h>
+<<<<<<< HEAD
 #include <sys/wait.h>
 #include <unistd.h>
+=======
+>>>>>>> mikebrady-development
 
 #include <cmocka.h>
 
@@ -13,7 +19,10 @@
 #include "test_activity_monitor_stubs.h"
 
 extern enum am_state state;
+<<<<<<< HEAD
 extern int activity_monitor_running;
+=======
+>>>>>>> mikebrady-development
 extern pthread_mutex_t activity_monitor_mutex;
 extern pthread_cond_t activity_monitor_cv;
 
@@ -28,7 +37,10 @@ static int setup(void **test_state) {
   config.disable_standby_mode = disable_standby_auto;
 
   reset_command_execute_stub();
+<<<<<<< HEAD
   activity_monitor_running = 0;
+=======
+>>>>>>> mikebrady-development
 
   assert_int_equal(pthread_mutex_init(&activity_monitor_mutex, NULL), 0);
   assert_int_equal(pthread_cond_init(&activity_monitor_cv, NULL), 0);
@@ -44,6 +56,7 @@ static int teardown(void **test_state) {
   return 0;
 }
 
+<<<<<<< HEAD
 static int lifecycle_setup(void **test_state) {
   (void)test_state;
 
@@ -67,6 +80,8 @@ static int lifecycle_teardown(void **test_state) {
   return 0;
 }
 
+=======
+>>>>>>> mikebrady-development
 static void test_inactive_to_active_is_immediate(void **test_state) {
   (void)test_state;
 
@@ -109,6 +124,7 @@ static void test_active_to_inactive_deferred_when_timeout_nonzero(void **test_st
   assert_int_equal(config.keep_dac_busy, 1);
 }
 
+<<<<<<< HEAD
 static void test_reactivation_cancels_deferred_inactive_transition(void **test_state) {
   (void)test_state;
 
@@ -189,6 +205,8 @@ static void test_start_failure_aborts(void **test_state) {
   assert_true(WIFSIGNALED(status));
 }
 
+=======
+>>>>>>> mikebrady-development
 int main(void) {
   const struct CMUnitTest tests[] = {
       cmocka_unit_test_setup_teardown(test_inactive_to_active_is_immediate, setup, teardown),
@@ -196,6 +214,7 @@ int main(void) {
           test_active_to_inactive_immediate_when_timeout_zero, setup, teardown),
       cmocka_unit_test_setup_teardown(
           test_active_to_inactive_deferred_when_timeout_nonzero, setup, teardown),
+<<<<<<< HEAD
       cmocka_unit_test_setup_teardown(
           test_reactivation_cancels_deferred_inactive_transition, setup, teardown),
       cmocka_unit_test_setup_teardown(
@@ -207,6 +226,8 @@ int main(void) {
           test_stop_from_active_runs_inactive_hook, lifecycle_setup, lifecycle_teardown),
       cmocka_unit_test_setup_teardown(test_start_failure_aborts, lifecycle_setup,
                                       lifecycle_teardown),
+=======
+>>>>>>> mikebrady-development
   };
 
   return cmocka_run_group_tests(tests, NULL, NULL);

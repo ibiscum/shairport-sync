@@ -33,7 +33,10 @@
 #include <stdint.h>
 #include <stdio.h>
 
+<<<<<<< HEAD
 #ifdef CONFIG_METADATA
+=======
+>>>>>>> mikebrady-development
 static double clamped_bitrate_stats_interval_seconds(void) {
   if (config.bitrate_stats_interval > 0.0)
     return config.bitrate_stats_interval;

@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 # D-Bus Service Flow
+=======
+# D-Bus Service Flow (`dbus-service.c`)
+>>>>>>> mikebrady-development
 
 ## Purpose
 
@@ -12,10 +16,16 @@ It does three jobs:
 
 ## Main Components
 
+<<<<<<< HEAD
 The file manages five generated GDBus skeleton objects:
 
 1. `ShairportSync` (core controls and properties)
 2. `ShairportSyncClient` (Now Playing and command information properties)
+=======
+The file manages four generated GDBus skeleton objects:
+
+1. `ShairportSync` (core controls and properties)
+>>>>>>> mikebrady-development
 2. `ShairportSyncDiagnostics` (verbosity/statistics/log formatting controls)
 3. `ShairportSyncRemoteControl` (transport and volume remote methods)
 4. `ShairportSyncAdvancedRemoteControl` (advanced controls/properties)
@@ -26,18 +36,31 @@ Entry point: `start_dbus_service()`.
 
 1. Chooses bus type from configuration (`system` or `session`).
 2. Calls `g_bus_own_name(...)` for `org.gnome.ShairportSync`.
+<<<<<<< HEAD
 3. When a bus connection is available, `on_dbus_bus_acquired(...)` runs.
 4. `on_dbus_bus_acquired(...)`:
    - Creates all five skeletons.
    - Exports each at `/org/gnome/ShairportSync`.
    - Connects active property notification handlers (`notify::*`) for diagnostics controls.
+=======
+3. When ownership is acquired, `on_dbus_name_acquired(...)` runs.
+4. `on_dbus_name_acquired(...)`:
+   - Creates all four skeletons.
+   - Exports each at `/org/gnome/ShairportSync`.
+   - Connects property notification handlers (`notify::*`) to config-mutating callbacks.
+>>>>>>> mikebrady-development
    - Connects D-Bus method handlers (`handle-*`) to command callbacks.
    - Registers `dbus_metadata_watcher(...)` with metadata hub via `add_metadata_watcher(...)`.
    - Seeds initial property values from current config/runtime state.
    - Marks service running.
+<<<<<<< HEAD
 5. When bus name ownership is confirmed, `on_dbus_name_acquired(...)` records acquisition and logs startup.
 
 If name acquisition fails because the base name is in use, `on_dbus_name_lost(...)` retries with a PID-suffixed name (`org.gnome.ShairportSync.i<pid>`). If acquisition still fails, it logs and clears ownership tracking.
+=======
+
+If name acquisition fails, `on_dbus_name_lost(...)` logs and clears ownership tracking.
+>>>>>>> mikebrady-development
 
 ## Runtime Data Flow
 
@@ -58,10 +81,17 @@ To reduce churn, many setters are only called when value changes.
 
 `notify_*` callbacks validate incoming values and either:
 
+<<<<<<< HEAD
 1. Apply to live diagnostics config (verbosity/statistics/log timestamp and file/line toggles), or
 2. Reject and restore current value back into the D-Bus property.
 
 Additional core-property notify callbacks exist in the file but are currently not connected.
+=======
+1. Apply to live config (e.g. verbosity, drift tolerance, loudness threshold, interpolation mode), or
+2. Reject and restore current value back into the D-Bus property.
+
+Conditional compile blocks preserve behavior when features are absent (e.g. convolution support).
+>>>>>>> mikebrady-development
 
 ### C. D-Bus method calls -> actions
 
