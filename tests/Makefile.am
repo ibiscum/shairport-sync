@@ -1,17 +1,11 @@
-<<<<<<< HEAD
 AM_CPPFLAGS = -I$(top_srcdir) -I$(top_builddir) @glib_CFLAGS@
 AM_CFLAGS = --include=$(top_builddir)/config.h --include=$(top_srcdir)/utilities/debug.h $(CMOCKA_CFLAGS)
 LDADD = $(CMOCKA_LIBS)
-=======
-AM_CPPFLAGS = -I$(top_srcdir) -I$(top_builddir)
-AM_CFLAGS = --include=$(top_builddir)/config.h --include=$(top_srcdir)/utilities/debug.h
->>>>>>> mikebrady-development
 
 check_PROGRAMS = \
 	test_activity_monitor \
 	test_alac \
 	test_alac_compressed \
-<<<<<<< HEAD
 	test_common_header_self_containment \
 	test_common_header_api_contract \
 	test_alac_header_self_containment \
@@ -75,22 +69,6 @@ TESTS = $(check_PROGRAMS)
 # Keep warnings consistent with the main build and add cmocka flags/libs.
 test_activity_monitor_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread \
 	-include $(top_srcdir)/tests/harness/undef_dbus_config.h
-=======
-	test_ap2_packet_validation \
-	test_ap2_buffered_gate_integration \
-	test_audio_pw_safety \
-	test_dacp_safety \
-	test_dacp_lifecycle_safety \
-	test_mdns_minimal \
-	test_player_common_regression \
-	test_player_common_unit \
-	test_rtp_minimal \
-	test_tinyhttp_parser_regression
-TESTS = $(check_PROGRAMS)
-
-# Keep warnings consistent with the main build and add cmocka flags/libs.
-test_activity_monitor_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
->>>>>>> mikebrady-development
 
 test_activity_monitor_SOURCES = \
 	test_activity_monitor.c \
@@ -114,7 +92,6 @@ test_alac_compressed_SOURCES = \
 test_alac_compressed_LDFLAGS = -pthread
 test_alac_compressed_LDADD = $(CMOCKA_LIBS)
 
-<<<<<<< HEAD
 test_common_header_self_containment_CFLAGS = $(AM_CFLAGS) -pthread
 test_common_header_self_containment_SOURCES = test_common_header_self_containment.c
 test_common_header_self_containment_LDFLAGS = -pthread
@@ -161,8 +138,6 @@ test_ap2_event_receiver_header_api_contract_SOURCES = \
 	test_ap2_event_receiver_header_api_contract.c
 test_ap2_event_receiver_header_api_contract_LDFLAGS = -pthread
 
-=======
->>>>>>> mikebrady-development
 test_ap2_packet_validation_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
 test_ap2_packet_validation_SOURCES = \
 	test_ap2_packet_validation.c \
@@ -179,7 +154,6 @@ test_ap2_buffered_gate_integration_SOURCES = \
 test_ap2_buffered_gate_integration_LDFLAGS = -pthread
 test_ap2_buffered_gate_integration_LDADD = $(CMOCKA_LIBS)
 
-<<<<<<< HEAD
 test_audiofft_regression_CXXFLAGS = -std=c++11 -pthread
 test_audiofft_regression_SOURCES = \
 	test_audiofft_regression.cpp \
@@ -212,8 +186,6 @@ test_audio_pipe_regression_SOURCES = test_audio_pipe_regression.c
 test_audio_pipe_regression_LDFLAGS = -pthread
 test_audio_pipe_regression_LDADD = $(CMOCKA_LIBS)
 
-=======
->>>>>>> mikebrady-development
 test_audio_pw_safety_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
 test_audio_pw_safety_SOURCES = \
 	test_audio_pw_safety.c \
@@ -221,7 +193,6 @@ test_audio_pw_safety_SOURCES = \
 test_audio_pw_safety_LDFLAGS = -pthread
 test_audio_pw_safety_LDADD = $(CMOCKA_LIBS)
 
-<<<<<<< HEAD
 test_dacp_regression_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
 test_dacp_regression_SOURCES = \
 	test_dacp_regression.c \
@@ -230,8 +201,6 @@ test_dacp_regression_SOURCES = \
 test_dacp_regression_LDFLAGS = -pthread
 test_dacp_regression_LDADD = $(CMOCKA_LIBS)
 
-=======
->>>>>>> mikebrady-development
 test_dacp_safety_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
 test_dacp_safety_SOURCES = test_dacp_safety.c
 test_dacp_safety_LDFLAGS = -pthread
@@ -242,7 +211,6 @@ test_dacp_lifecycle_safety_SOURCES = test_dacp_lifecycle_safety.c
 test_dacp_lifecycle_safety_LDFLAGS = -pthread
 test_dacp_lifecycle_safety_LDADD = $(CMOCKA_LIBS)
 
-<<<<<<< HEAD
 test_metadata_core_CFLAGS = $(AM_CFLAGS) -pthread
 test_metadata_core_SOURCES = test_metadata_core.c
 test_metadata_core_LDFLAGS = -pthread
@@ -287,8 +255,6 @@ test_metadata_fourcc_SOURCES = test_metadata_fourcc.c
 test_metadata_fourcc_LDFLAGS = -pthread
 test_metadata_fourcc_LDADD = $(CMOCKA_LIBS)
 
-=======
->>>>>>> mikebrady-development
 test_mdns_minimal_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
 test_mdns_minimal_SOURCES = \
 	test_mdns_minimal.c \
@@ -297,7 +263,6 @@ test_mdns_minimal_SOURCES = \
 test_mdns_minimal_LDFLAGS = -pthread
 test_mdns_minimal_LDADD = $(CMOCKA_LIBS)
 
-<<<<<<< HEAD
 test_mdns_avahi_regression_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread -I$(top_srcdir)/tests
 test_mdns_avahi_regression_SOURCES = \
 	test_mdns_avahi_regression.c \
@@ -384,8 +349,6 @@ test_ptp_utilities_regression_SOURCES = \
 test_ptp_utilities_regression_LDFLAGS = -pthread -Wl,--gc-sections
 test_ptp_utilities_regression_LDADD = $(CMOCKA_LIBS)
 
-=======
->>>>>>> mikebrady-development
 test_player_common_regression_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
 test_player_common_regression_SOURCES = test_player_common_regression.c
 test_player_common_regression_LDFLAGS = -pthread
@@ -396,7 +359,6 @@ test_player_common_unit_SOURCES = test_player_common_unit.c
 test_player_common_unit_LDFLAGS = -pthread
 test_player_common_unit_LDADD = $(CMOCKA_LIBS)
 
-<<<<<<< HEAD
 test_common_regression_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread -ffunction-sections \
 	-DSYSCONFDIR=\"$(sysconfdir)\"
 test_common_regression_SOURCES = \
@@ -412,8 +374,6 @@ test_rtsp_line_regression_SOURCES = \
 test_rtsp_line_regression_LDFLAGS = -pthread
 test_rtsp_line_regression_LDADD = $(CMOCKA_LIBS)
 
-=======
->>>>>>> mikebrady-development
 test_rtp_minimal_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
 test_rtp_minimal_SOURCES = \
 	test_rtp_minimal.c \
@@ -430,7 +390,6 @@ test_tinyhttp_parser_regression_SOURCES = \
 	$(top_srcdir)/tinyhttp/chunk.c
 test_tinyhttp_parser_regression_LDFLAGS = -pthread
 test_tinyhttp_parser_regression_LDADD = $(CMOCKA_LIBS)
-<<<<<<< HEAD
 
 test_pair_api_regression_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread -Werror=deprecated-declarations
 test_pair_api_regression_SOURCES = \
@@ -445,5 +404,3 @@ test_pair_tlv_regression_SOURCES = \
 	$(top_srcdir)/pair_ap/pair-tlv.c
 test_pair_tlv_regression_LDFLAGS = -pthread
 test_pair_tlv_regression_LDADD = $(CMOCKA_LIBS)
-=======
->>>>>>> mikebrady-development
