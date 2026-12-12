@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Release
-- Friendly-fork release version set to `5.8.2-ibiscum.1` (SemVer pre-release suffix style).
+- Friendly-fork release version set to `5.8.2-ibiscum.2` (SemVer pre-release suffix style).
 
 ### 2026-12-12
 
