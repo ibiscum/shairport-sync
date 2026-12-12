@@ -22,7 +22,6 @@ For the process orchestration that starts the RTP layer, see [Shairport-Main-Flo
 
 ## Main Control Surface
 
-<<<<<<< HEAD
 Core entry points in [rtp.c](../rtp.c) used by session logic:
 
 - Session init and teardown: [rtp_initialise](../rtp.c#L153), [rtp_terminate](../rtp.c#L162)
@@ -44,40 +43,12 @@ AirPlay 2 specific paths (when enabled):
 - [rtp_realtime_audio_receiver](../rtp.c#L1918)
 - [set_ptp_anchor_info](../rtp.c#L1349)
 - [get_ptp_anchor_local_time_info](../rtp.c#L1603)
-=======
-Core entry points exported by [rtp.h](../rtp.h):
-
-- Session init and teardown: [rtp_initialise](../rtp.c#L152), [rtp_terminate](../rtp.c#L161)
-- Socket setup: [rtp_setup](../rtp.c#L997)
-- AP1 receivers:
-  - [rtp_audio_receiver](../rtp.c#L193)
-  - [rtp_control_receiver](../rtp.c#L325)
-  - [rtp_timing_receiver](../rtp.c#L703)
-- AP1 timing sender helper: [rtp_timing_sender](../rtp.c#L595)
-- Resend requests: [rtp_request_resend](../rtp.c#L1183)
-- Timestamp conversion API:
-  - [frame_to_local_time](../rtp.c#L1854)
-  - [local_time_to_frame](../rtp.c#L1861)
-  - [have_timestamp_timing_information](../rtp.c#L1875)
-
-AirPlay 2 specific paths (when enabled):
-
-- [rtp_ap2_control_receiver](../rtp.c#L1621)
-- [rtp_realtime_audio_receiver](../rtp.c#L1792)
-- [set_ptp_anchor_info](../rtp.c#L1276)
-- [get_ptp_anchor_local_time_info](../rtp.c#L1356)
->>>>>>> mikebrady-development
 
 ## High-Level Runtime Flow
 
 1. Session bootstrap
-<<<<<<< HEAD
 - [rtp_initialise](../rtp.c#L153) resets resend backoff state and initializes timing mutexes.
 - [rtp_setup](../rtp.c#L1008) resolves client timing/control addresses, binds local UDP sockets, and marks the RTP session running.
-=======
-- [rtp_initialise](../rtp.c#L152) resets resend backoff state and initializes timing mutexes.
-- [rtp_setup](../rtp.c#L997) resolves client timing/control addresses, binds local UDP sockets, and marks the RTP session running.
->>>>>>> mikebrady-development
 
 2. Packet receive workers
 - RTSP/session orchestration starts receiver threads that run the loops in this file.
@@ -85,31 +56,19 @@ AirPlay 2 specific paths (when enabled):
 - AP2 path uses control and realtime-audio sockets and PTP-derived anchors.
 
 3. Audio ingress to player
-<<<<<<< HEAD
 - AP1 audio packets in [rtp_audio_receiver](../rtp.c#L198):
   - handles normal audio payload type 0x60 and resend payload type 0x56.
   - validates payload length and passes packets to player via player_put_packet.
 - AP2 realtime/control audio in [rtp_realtime_audio_receiver](../rtp.c#L1918) and [rtp_ap2_control_receiver](../rtp.c#L1734):
-=======
-- AP1 audio packets in [rtp_audio_receiver](../rtp.c#L193):
-  - handles normal audio payload type 0x60 and resend payload type 0x56.
-  - validates payload length and passes packets to player via player_put_packet.
-- AP2 realtime/control audio in [rtp_realtime_audio_receiver](../rtp.c#L1792) and [rtp_ap2_control_receiver](../rtp.c#L1621):
->>>>>>> mikebrady-development
   - decrypts payloads with decipher_player_put_packet.
   - forwards decoded packet payloads to player_put_packet.
 
 4. Control and timing updates
-<<<<<<< HEAD
 - AP1 control sync packets (0xd4) in [rtp_control_receiver](../rtp.c#L330) update:
-=======
-- AP1 control sync packets (0xd4) in [rtp_control_receiver](../rtp.c#L325) update:
->>>>>>> mikebrady-development
   - stream latency,
   - anchor RTP timestamp,
   - anchor remote time validity.
 - AP1 timing exchange:
-<<<<<<< HEAD
   - [rtp_timing_sender](../rtp.c#L600) sends timing probes (0xd2).
   - [rtp_timing_receiver](../rtp.c#L712) processes replies (0xd3), estimates local-to-remote offset and drift, and refreshes conversion anchors.
 - AP2 anchoring in [rtp_ap2_control_receiver](../rtp.c#L1734) and [set_ptp_anchor_info](../rtp.c#L1349) updates PTP-backed anchor state.
@@ -124,22 +83,6 @@ AirPlay 2 specific paths (when enabled):
 
 6. Loss recovery
 - Missing sequence runs discovered in player trigger [rtp_request_resend](../rtp.c#L1196).
-=======
-  - [rtp_timing_sender](../rtp.c#L595) sends timing probes (0xd2).
-  - [rtp_timing_receiver](../rtp.c#L703) processes replies (0xd3), estimates local-to-remote offset and drift, and refreshes conversion anchors.
-- AP2 anchoring in [rtp_ap2_control_receiver](../rtp.c#L1621) and [set_ptp_anchor_info](../rtp.c#L1276) updates PTP-backed anchor state.
-
-5. Timestamp conversion for playout sync
-- Conversion calls dispatch by timing type:
-  - NTP-like path: [frame_to_ntp_local_time](../rtp.c#L1131), [local_ntp_time_to_frame](../rtp.c#L1158)
-  - PTP path: [frame_to_ptp_local_time](../rtp.c#L1510), [local_ptp_time_to_frame](../rtp.c#L1528)
-- Generic wrappers expose one API to the player/control path:
-  - [frame_to_local_time](../rtp.c#L1854)
-  - [local_time_to_frame](../rtp.c#L1861)
-
-6. Loss recovery
-- Missing sequence runs discovered in player trigger [rtp_request_resend](../rtp.c#L1183).
->>>>>>> mikebrady-development
 - This function sends Apple resend requests and applies short error-backoff after send failures.
 
 ## Timing and Anchor Model
@@ -151,15 +94,9 @@ Two timing regimes are supported:
 
 Anchor validity and reset helpers:
 
-<<<<<<< HEAD
 - NTP reset and validity: [reset_ntp_anchor_info](../rtp.c#L1124), [have_ntp_timing_information](../rtp.c#L1132)
 - PTP reset and validity: [reset_ptp_anchor_info](../rtp.c#L1443), [have_ptp_timing_information](../rtp.c#L1613)
 - Unified reset/validity API: [reset_anchor_info](../rtp.c#L1994), [have_timestamp_timing_information](../rtp.c#L2001)
-=======
-- NTP reset and validity: [reset_ntp_anchor_info](../rtp.c#L1113), [have_ntp_timing_information](../rtp.c#L1121)
-- PTP reset and validity: [reset_ptp_anchor_info](../rtp.c#L1347), [have_ptp_timing_information](../rtp.c#L1503)
-- Unified reset/validity API: [reset_anchor_info](../rtp.c#L1868), [have_timestamp_timing_information](../rtp.c#L1875)
->>>>>>> mikebrady-development
 
 ## Possible Transitions
 
@@ -228,7 +165,6 @@ sequenceDiagram
 
 ## Practical Reading Order
 
-<<<<<<< HEAD
 1. [rtp_setup](../rtp.c#L1008)
 2. [rtp_audio_receiver](../rtp.c#L198)
 3. [rtp_control_receiver](../rtp.c#L330)
@@ -236,12 +172,3 @@ sequenceDiagram
 5. [rtp_request_resend](../rtp.c#L1196)
 6. AP2: [rtp_ap2_control_receiver](../rtp.c#L1734), [rtp_realtime_audio_receiver](../rtp.c#L1918)
 7. Conversion wrappers: [frame_to_local_time](../rtp.c#L1980), [local_time_to_frame](../rtp.c#L1987)
-=======
-1. [rtp_setup](../rtp.c#L997)
-2. [rtp_audio_receiver](../rtp.c#L193)
-3. [rtp_control_receiver](../rtp.c#L325)
-4. [rtp_timing_sender](../rtp.c#L595) and [rtp_timing_receiver](../rtp.c#L703)
-5. [rtp_request_resend](../rtp.c#L1183)
-6. AP2: [rtp_ap2_control_receiver](../rtp.c#L1621), [rtp_realtime_audio_receiver](../rtp.c#L1792)
-7. Conversion wrappers: [frame_to_local_time](../rtp.c#L1854), [local_time_to_frame](../rtp.c#L1861)
->>>>>>> mikebrady-development

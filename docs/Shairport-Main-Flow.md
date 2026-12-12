@@ -1,17 +1,10 @@
 # Shairport Main Program Flow
 
 ## Scope
-<<<<<<< HEAD
 This note describes the purpose and execution flow of [shairport.c](https://github.com/ibiscum/shairport-sync/blob/develop/shairport.c), the process entrypoint and orchestration layer for Shairport Sync.
 
 ## Purpose
 [shairport.c](https://github.com/ibiscum/shairport-sync/blob/develop/shairport.c) is the top-level coordinator for the daemon/process. It does not perform audio decoding or RTSP packet handling directly. Instead, it:
-=======
-This note describes the purpose and execution flow of [shairport.c](shairport.c), the process entrypoint and orchestration layer for Shairport Sync.
-
-## Purpose
-[shairport.c](shairport.c) is the top-level coordinator for the daemon/process. It does not perform audio decoding or RTSP packet handling directly. Instead, it:
->>>>>>> mikebrady-development
 
 - establishes process-wide defaults
 - parses and merges command-line and configuration file settings
@@ -20,11 +13,6 @@ This note describes the purpose and execution flow of [shairport.c](shairport.c)
 - starts listener threads
 - owns orderly shutdown and resource cleanup
 
-<<<<<<< HEAD
-=======
-For the RTP transport and timing layer started by the main process, see [RTP-Flow.md](RTP-Flow.md).
-
->>>>>>> mikebrady-development
 ## High-Level Responsibilities
 
 ### 1. Process Bootstrap
@@ -128,15 +116,9 @@ Invalid direct transitions (must not happen):
 ## Key Functions and Their Roles
 
 - `main(...)`: full startup orchestration and permanent run loop.
-<<<<<<< HEAD
 - `parse_options(...)`: reads defaults, config file, then command-line overrides.
 - `usage(...)`: prints runtime usage and backend lists.
 - `print_version(...)`: prints version string (callers decide whether to exit).
-=======
-- `parse_options(...)`: reads defaults, config file, then CLI overrides.
-- `usage(...)`: prints runtime usage and backend lists.
-- `print_version(...)`: prints version string and exits.
->>>>>>> mikebrady-development
 - `exit_rtsp_listener()`: listener thread shutdown helper.
 - `exit_function()`: complete cleanup path for all initialized subsystems.
 - `handle_sigchld(...)`: reaps child processes from hook scripts.
@@ -151,19 +133,11 @@ Invalid direct transitions (must not happen):
 2. configuration file values
 3. command-line options (highest priority)
 
-<<<<<<< HEAD
 This ensures reproducible startup while preserving expected command-line override semantics.
 
 ## Threading and Subsystem Topology
 
 At runtime, [shairport.c](https://github.com/ibiscum/shairport-sync/blob/develop/shairport.c) supervises threads rather than processing streams itself:
-=======
-This ensures reproducible startup while preserving expected CLI override semantics.
-
-## Threading and Subsystem Topology
-
-At runtime, [shairport.c](shairport.c) supervises threads rather than processing streams itself:
->>>>>>> mikebrady-development
 
 - RTSP listener thread: created from `rtsp_listen_loop`
 - activity monitor thread: started via `activity_monitor_start`
@@ -172,7 +146,6 @@ At runtime, [shairport.c](shairport.c) supervises threads rather than processing
 
 ## Shutdown Sequence Summary
 
-<<<<<<< HEAD
 On controlled exit, [shairport.c](https://github.com/ibiscum/shairport-sync/blob/develop/shairport.c) attempts shutdown in dependency-safe order:
 
 1. stop auxiliary threads registered with `atexit` after `exit_function` (notably RTSP listener)
@@ -180,21 +153,11 @@ On controlled exit, [shairport.c](https://github.com/ibiscum/shairport-sync/blob
 3. stop DACP and optional control services
 4. stop metadata services
 5. deinit audio backend
-=======
-On controlled exit, [shairport.c](shairport.c) attempts shutdown in dependency-safe order:
-
-1. stop activity monitor
-2. stop DACP and optional control services
-3. stop metadata services
-4. deinit audio backend
-5. stop auxiliary threads (including RTSP listener)
->>>>>>> mikebrady-development
 6. free dynamic config/service resources
 7. unregister mDNS advertisement
 
 This minimizes dangling threads and partially torn-down services.
 
-<<<<<<< HEAD
 ## mDNS Contract Notes
 
 The following TinySVCmDNS notes are related system context, not logic implemented in [shairport.c](https://github.com/ibiscum/shairport-sync/blob/develop/shairport.c):
@@ -213,8 +176,3 @@ Regression coverage for these guarantees is provided by:
 ## Why This File Matters
 
 [shairport.c](https://github.com/ibiscum/shairport-sync/blob/develop/shairport.c) is the integration boundary for nearly every major subsystem. Changes here affect startup behavior, service-mode compatibility, process lifecycle correctness, and operational safety during shutdown.
-=======
-## Why This File Matters
-
-[shairport.c](shairport.c) is the integration boundary for nearly every major subsystem. Changes here affect startup behavior, service-mode compatibility, process lifecycle correctness, and operational safety during shutdown.
->>>>>>> mikebrady-development

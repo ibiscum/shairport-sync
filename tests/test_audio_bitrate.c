@@ -9,11 +9,8 @@
 #include <cmocka.h>
 #include <stdio.h>
 #include <string.h>
-<<<<<<< HEAD
 
 #ifdef CONFIG_METADATA
-=======
->>>>>>> mikebrady-development
 #include "metadata/audio_bitrate.h"
 #include "metadata/core.h"
 
@@ -203,7 +200,6 @@ int main(void) {
 
   return cmocka_run_group_tests(tests, NULL, NULL);
 }
-<<<<<<< HEAD
 #else
 static void test_audio_bitrate_metadata_disabled(__attribute__((unused)) void **state) {
   assert_true(1);
@@ -217,5 +213,3 @@ int main(void) {
   return cmocka_run_group_tests(tests, NULL, NULL);
 }
 #endif
-=======
->>>>>>> mikebrady-development

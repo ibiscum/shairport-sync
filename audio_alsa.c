@@ -32,20 +32,14 @@
 #define ALSA_PCM_NEW_HW_PARAMS_API
 
 #include <alsa/asoundlib.h>
-<<<<<<< HEAD
 #include <alloca.h>
-=======
->>>>>>> mikebrady-development
 #include <getopt.h>
 #include <inttypes.h>
 #include <math.h>
 #include <memory.h>
 #include <pthread.h>
 #include <stdio.h>
-<<<<<<< HEAD
 #include <strings.h>
-=======
->>>>>>> mikebrady-development
 #include <time.h>
 #include <unistd.h>
 

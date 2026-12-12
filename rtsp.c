@@ -3658,16 +3658,10 @@ static void handle_announce(rtsp_conn_info *conn, rtsp_message *req, rtsp_messag
 
 #ifdef CONFIG_AIRPLAY_2
     // In AirPlay 2, an ANNOUNCE signifies the start of an AirPlay 1 session.
-<<<<<<< HEAD
     debug(4, "Connection %d: %s connection from %s:%u to self at %s:%u.",
           conn->connection_number, get_category_string(conn->airplay_stream_category),
           conn->client_ip_string, conn->client_rtsp_port, conn->self_ip_string,
           conn->self_rtsp_port);
-=======
-    debug(4, "Connection %d: %s connection from %s:%u to self at %s:%u.", conn->connection_number,
-          get_category_string(conn->airplay_stream_category), conn->client_ip_string,
-          conn->client_rtsp_port, conn->self_ip_string, conn->self_rtsp_port);
->>>>>>> mikebrady-development
     conn->airplay_type = ap_1;
     conn->timing_type = ts_ntp;
     conn->type = 96; // this is the AirPlay 2 code for Realtime Audio -- not sure it's right
@@ -3687,31 +3681,21 @@ static void handle_announce(rtsp_conn_info *conn, rtsp_message *req, rtsp_messag
     char *pfmtp = NULL;
     char *pminlatency = NULL;
     char *pmaxlatency = NULL;
-<<<<<<< HEAD
     //    char *pAudioMediaInfo = NULL;
-=======
->>>>>>> mikebrady-development
     char *pUncompressedCDAudio = NULL;
     char *cp = req->content;
     int cp_left = req->contentlength;
     char *next;
     while (cp_left && cp) {
-<<<<<<< HEAD
       next = rtsp_nextline(cp, cp_left);
-=======
-      next = nextline(cp, cp_left);
->>>>>>> mikebrady-development
       cp_left -= next - cp;
 
       if (!strncmp(cp, "a=rtpmap:96 L16/44100/2", strlen("a=rtpmap:96 L16/44100/2")))
         pUncompressedCDAudio = cp + strlen("a=rtpmap:96 L16/44100/2");
 
-<<<<<<< HEAD
       //      if (!strncmp(cp, "m=audio", strlen("m=audio")))
       //        pAudioMediaInfo = cp + strlen("m=audio");
 
-=======
->>>>>>> mikebrady-development
       if (!strncmp(cp, "o=iTunes", strlen("o=iTunes")))
         pssid = cp + strlen("o=iTunes");
 
@@ -3741,7 +3725,6 @@ static void handle_announce(rtsp_conn_info *conn, rtsp_message *req, rtsp_messag
       conn->input_rate = 44100;
       conn->input_num_channels = 2;
       conn->input_bit_depth = 16;
-<<<<<<< HEAD
       conn->input_bytes_per_frame =
           conn->input_num_channels * ((conn->input_bit_depth + 7) / 8);
 
@@ -3786,145 +3769,6 @@ static void handle_announce(rtsp_conn_info *conn, rtsp_message *req, rtsp_messag
     } else if ((paesiv != NULL) && (prsaaeskey != NULL)) {
       conn->stream.encrypted = 1;
       // debug(1,"Connection %d: encrypted session requested", conn->connection_number);
-=======
-      conn->input_bytes_per_frame = conn->input_num_channels * ((conn->input_bit_depth + 7) / 8);
-    }
-
-      if (pssid) {
-        uint32_t ssid = uatoi(pssid);
-        debug(3, "Synchronisation Source Identifier: %08X,%u", ssid, ssid);
-      }
-  
-      if (pminlatency) {
-        conn->minimum_latency = atoi(pminlatency);
-        debug(3, "Minimum latency %d specified", conn->minimum_latency);
-      }
-  
-      if (pmaxlatency) {
-        conn->maximum_latency = atoi(pmaxlatency);
-        debug(3, "Maximum latency %d specified", conn->maximum_latency);
-      }
-  
-      if ((paesiv == NULL) && (prsaaeskey == NULL)) {
-        // debug(1,"Connection %d: unencrypted session requested?", conn->connection_number);
-        conn->stream.encrypted = 0;
-      } else if ((paesiv != NULL) && (prsaaeskey != NULL)) {
-        conn->stream.encrypted = 1;
-        // debug(1,"Connection %d: encrypted session requested", conn->connection_number);
-      } else {
-        warn("Invalid Announce message -- missing paesiv or prsaaeskey.");
-        resp->respcode = 456; // 456 - Header Field Not Valid for Resource
-        // goto out;
-      }
-      if (conn->stream.encrypted) {
-        int len, keylen;
-        uint8_t *aesiv = base64_dec(paesiv, &len);
-        if (len == 16) {
-          memcpy(conn->stream.aesiv, aesiv, 16);
-        } else {
-          resp->respcode = 456; // 456 - Header Field Not Valid for Resource
-          warn("client announced aeskey of %d bytes, wanted 16", len);
-        }
-        free(aesiv);
-  
-        uint8_t *rsaaeskey = base64_dec(prsaaeskey, &len);
-        uint8_t *aeskey = rsa_apply(rsaaeskey, len, &keylen, RSA_MODE_KEY);
-        free(rsaaeskey);
-        if (keylen == 16) {
-          memcpy(conn->stream.aeskey, aeskey, 16);
-        } else {
-          resp->respcode = 456; // 456 - Header Field Not Valid for Resource
-          warn("client announced rsaaeskey of %d bytes, wanted 16", keylen);
-        }
-        free(aeskey);
-      }
-  
-      // an fmtp line can accompany an L16 rtpmap (pyatv, and so Home Assistant, sends both),
-      // so only treat the stream as ALAC if it wasn't already identified as uncompressed PCM
-      if ((pfmtp) && (pUncompressedCDAudio == NULL)) {
-        conn->stream.type = ast_apple_lossless;
-        debug(3, "An ALAC stream has been detected.");
-  
-        // Set reasonable connection defaults
-        conn->stream.fmtp[0] = 96;
-        conn->stream.fmtp[1] = 352;
-        conn->stream.fmtp[2] = 0;
-        conn->stream.fmtp[3] = 16;
-        conn->stream.fmtp[4] = 40;
-        conn->stream.fmtp[5] = 10;
-        conn->stream.fmtp[6] = 14;
-        conn->stream.fmtp[7] = 2;
-        conn->stream.fmtp[8] = 255;
-        conn->stream.fmtp[9] = 0;
-        conn->stream.fmtp[10] = 0;
-        conn->stream.fmtp[11] = 44100;
-  
-        unsigned int i = 0;
-        unsigned int max_param = sizeof(conn->stream.fmtp) / sizeof(conn->stream.fmtp[0]);
-        char *found;
-        while ((found = strsep(&pfmtp, " \t")) != NULL && i < max_param) {
-          conn->stream.fmtp[i++] = atoi(found);
-        }
-        // here we should check the sanity of the fmtp values
-        // for (i = 0; i < sizeof(conn->stream.fmtp) / sizeof(conn->stream.fmtp[0]); i++)
-        //  debug(1,"  fmtp[%2d] is: %10d",i,conn->stream.fmtp[i]);
-  
-        // set the parameters of the player (as distinct from the parameters of the decoder -- that's
-        // done later).
-        conn->frames_per_packet = conn->stream.fmtp[1]; // number of audio frames per packet.
-        conn->input_rate = conn->stream.fmtp[11];
-        debug(2, "Set conn->input_rate: %u.", conn->input_rate);
-        conn->input_num_channels = conn->stream.fmtp[7];
-        conn->input_bit_depth = conn->stream.fmtp[3];
-        conn->input_bytes_per_frame = conn->input_num_channels * ((conn->input_bit_depth + 7) / 8);
-      }
-  
-      if ((resp->respcode == 200) && (conn->stream.type != ast_unknown)) {
-        char *hdr = msg_get_header(req, "X-Apple-Client-Name");
-        if (hdr) {
-          debug(1, "Play connection from device named \"%s\" on RTSP conversation thread %d.", hdr,
-                conn->connection_number);
-  #ifdef CONFIG_METADATA
-          send_metadata('ssnc', 'snam', hdr, strlen(hdr), req, 1);
-  #endif
-        }
-        hdr = msg_get_header(req, "User-Agent");
-        if (hdr) {
-          conn->UserAgent = strdup(hdr);
-          debug(2, "Play connection from user agent \"%s\" on RTSP conversation thread %d.", hdr,
-                conn->connection_number);
-          // if the user agent is AirPlay and has a version number of 353 or less (from iOS 11.1,2)
-          // use the older way of calculating the latency
-  
-          char *p = strstr(hdr, "AirPlay");
-          if (p) {
-            p = strchr(p, '/');
-            if (p) {
-              conn->AirPlayVersion = atoi(p + 1);
-              debug(2, "AirPlay version %d detected.", conn->AirPlayVersion);
-            }
-          }
-          conn->input_format_is_valid = 1;
-  #ifdef CONFIG_METADATA
-          send_metadata('ssnc', 'snua', hdr, strlen(hdr), req, 1);
-  #endif
-        }
-      } else {
-        warn("Can not process the following ANNOUNCE message:");
-        // print each line of the request content
-        // the problem is that nextline has replace all returns, newlines, etc. by
-        // NULLs
-        char *lcp = req->content;
-        int lcp_left = req->contentlength;
-        while (lcp_left > 1) {
-          if (strlen(lcp) != 0)
-            warn("    %s", lcp);
-          lcp += strlen(lcp) + 1;
-          lcp_left -= strlen(lcp) + 1;
-        }
-      }
-    debug(2, "Connection %d: ANNOUNCE has completed.", conn->connection_number);
->>>>>>> mikebrady-development
     } else {
       warn("Invalid Announce message -- missing paesiv or prsaaeskey.");
       resp->respcode = 456; // 456 - Header Field Not Valid for Resource

@@ -2,10 +2,7 @@
 
 #include <errno.h>
 #include <limits.h>
-<<<<<<< HEAD
 #include <stddef.h>
-=======
->>>>>>> mikebrady-development
 
 static uint64_t saturating_add_u64(uint64_t a, uint64_t b) {
   if (UINT64_MAX - a < b)

@@ -5,15 +5,11 @@
 #include <stdint.h>
 #include <string.h>
 
-<<<<<<< HEAD
 shairport_cfg config = {
 #ifdef CONFIG_METADATA
     .bitrate_stats_interval = 1.25
 #endif
 };
-=======
-shairport_cfg config = {.bitrate_stats_interval = 1.25};
->>>>>>> mikebrady-development
 static uint64_t test_now_ns = 0;
 static unsigned test_send_ssnc_count = 0;
 static uint32_t test_last_code = 0;
