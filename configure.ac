@@ -46,6 +46,7 @@ AM_CONDITIONAL([USE_XMLTOMAN], [ test -n "$XMLTOMAN" ])
 PKG_PROG_PKG_CONFIG([0.9.0])
 PKG_CHECK_MODULES([CMOCKA], [cmocka],,
   [AC_MSG_ERROR([cmocka is required to build the test suite -- libcmocka-dev suggested!])])
+AM_CONDITIONAL([USE_CMOCKA_TESTS], [true])
 
 AC_ARG_WITH([cmocka-tests],
   [AS_HELP_STRING([--with-cmocka-tests],[build cmocka unit tests])],

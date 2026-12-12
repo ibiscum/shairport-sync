@@ -63,7 +63,7 @@ static int setup(void **state) {
 static void assert_register_dies(void) {
   mdns_test_enable_die_trap(1);
   if (setjmp(mdns_test_die_jmp) == 0) {
-    mdns_register(NULL, NULL);
+    mdns_register();
     fail_msg("expected mdns_register to die");
   }
   mdns_test_enable_die_trap(0);
@@ -120,7 +120,7 @@ static void test_default_backend_falls_back_after_failure(void **state) {
   mdns_test_set_avahi_register_result(-1);
   mdns_test_set_dns_register_result(0);
 
-  mdns_register(NULL, NULL);
+  mdns_register();
 
 #ifdef CONFIG_DNS_SD
   assert_ptr_equal(config.mdns, &mdns_dns_sd);
@@ -167,7 +167,7 @@ static void test_unregister_clears_pointer_after_success(void **state) {
 
   config.mdns_name = "avahi";
 
-  mdns_register(NULL, NULL);
+  mdns_register();
 
   assert_ptr_equal(config.mdns, &mdns_avahi);
   assert_int_equal(avahi_monitor_start_call_count, 1);
