@@ -148,11 +148,11 @@ Add to README:
 
 ## 9) Worked example: dry-run, then promote `develop` to `origin/main`
 
-This example shows a real release flow using **SemVer build metadata**.
+This example shows a real release flow using a **SemVer pre-release suffix**.
 
 ### Example target
-- Friendly-fork version: `5.6.4+ibiscum.1`
-- Release tag on `main`: `5.6.4+ibiscum.1`
+- Friendly-fork version: `5.8.2-ibiscum.1`
+- Release tag on `main`: `5.8.2-ibiscum.1`
 
 ### A) Dry-run first
 ```bash
@@ -178,7 +178,7 @@ git push --dry-run origin develop:main
 
 ### B) Apply version + changelog updates
 1. Set `configure.ac` version:
-   - `AC_INIT([shairport-sync], [5.6.4+ibiscum.1], ...)`
+   - `AC_INIT([shairport-sync], [5.8.2-ibiscum.1], ...)`
 2. Update `CHANGELOG.md` with the release version entry.
 3. Run validation:
 ```bash
@@ -190,12 +190,12 @@ make -j1 check
 git checkout main
 git merge --ff-only origin/main
 git merge --no-ff develop
-git tag -a 5.6.4+ibiscum.1 -m "Release 5.6.4+ibiscum.1"
+git tag -a 5.8.2-ibiscum.1 -m "Release 5.8.2-ibiscum.1"
 ```
 
 ### D) Publish
 ```bash
 git push origin main
-git push origin 5.6.4+ibiscum.1
+git push origin 5.8.2-ibiscum.1
 ```
 

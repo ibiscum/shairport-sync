@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Release
-- Friendly-fork release version set to `5.6.4+ibiscum.1` (SemVer build metadata style).
+- Friendly-fork release version set to `5.8.2-ibiscum.1` (SemVer pre-release suffix style).
 
 ### Fixed
 - `ap2_buffered_audio_processor.c`
