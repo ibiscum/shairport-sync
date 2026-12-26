@@ -56,8 +56,17 @@ static void send_service(const uint32_t code, const char *service_type,
     return;
   }
   char *p = payload;
-  p += snprintf(p, length, "service=%s\nname=%s\nport=%d\n", service_type, service_name,
-                service_port);
+  size_t remaining = length;
+  int n = snprintf(p, remaining, "service=%s\nname=%s\nport=%d\n", service_type, service_name,
+                   service_port);
+  if ((n < 0) || ((size_t)n >= remaining)) {
+    warn("mdns metadata backend: payload truncated while formatting the \"%s\" service.",
+         service_type);
+    free(payload);
+    return;
+  }
+  p += n;
+  remaining -= (size_t)n;
   if (txt_records != NULL)
     for (record = txt_records; *record != NULL; record++) {
       // would split the record
@@ -65,7 +74,15 @@ static void send_service(const uint32_t code, const char *service_type,
         debug(1, "mdns metadata backend: skipping a TXT record containing a newline.");
         continue;
       }
-      p += snprintf(p, length - (p - payload), "txt=%s\n", *record);
+      n = snprintf(p, remaining, "txt=%s\n", *record);
+      if ((n < 0) || ((size_t)n >= remaining)) {
+        warn("mdns metadata backend: payload truncated while appending TXT for the \"%s\" service.",
+             service_type);
+        free(payload);
+        return;
+      }
+      p += n;
+      remaining -= (size_t)n;
     }
   send_ssnc_metadata(code, payload, p - payload, 1); // copied
   free(payload);
