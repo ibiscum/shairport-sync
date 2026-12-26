@@ -39,3 +39,4 @@ pipe output format/rate/channel capabilities and defaults.
 ## Configuration Notes
 
 - [Shairport-Configuration-Precedence.md](Shairport-Configuration-Precedence.md)
+- [Shairport-Connection-Issues.md](Shairport-Connection-Issues.md)
