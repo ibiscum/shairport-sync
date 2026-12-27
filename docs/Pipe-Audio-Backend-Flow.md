@@ -209,6 +209,36 @@ Behavior with no reader:
 - EPIPE on write is treated as expected disconnect behavior.
 - Other write/open errors are logged.
 
+## Field Findings (Pipe + Snapcast/Snapserver)
+
+Observed runtime patterns under load:
+
+- Repeated `audio_pipe` congestion warnings (`EAGAIN`/`EWOULDBLOCK`) indicate the FIFO writer is
+  outrunning the reader.
+- During sustained congestion, AP2 buffered-stream timestamp discontinuities and dropped/muted
+  blocks can occur.
+- Metadata pipe queues may also fill if their reader is slow, causing metadata drops.
+
+Interpretation:
+
+- Non-blocking FIFO writes protect Shairport Sync from stalling, but they do not remove downstream
+  bottlenecks.
+- Congestion shifts failure mode from “blocking/hanging writer” to “dropped audio blocks with
+  continuity artifacts.”
+
+## Operational Recommendations
+
+1. Keep Snapserver/Snapcast FIFO readers continuously active and healthy before starting playback.
+2. Ensure only the intended process reads the audio FIFO.
+3. Keep fixed, matching format/rate/channel settings on both sides (avoid `auto` lists for FIFO
+   transport).
+4. If congestion persists, reduce transport pressure first (for example test `S16_LE` at 48 kHz,
+   stereo) and compare stability.
+5. Monitor logs for:
+   - `audio_pipe ... congested; dropping current audio block`
+   - AP2 buffered timestamp discontinuity/drop messages
+   - `metadata queue "pipe" full` (if metadata pipe output is enabled)
+
 ## Short Sequence Diagram
 
 ```mermaid

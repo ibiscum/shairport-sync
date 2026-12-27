@@ -32,6 +32,7 @@ static void destroy_conn_mutexes(rtsp_conn_info *conn) {
 
 static void test_audio_bitrate_regression(__attribute__((unused)) void **state) {
   audio_bitrate_meter meter = {0};
+  assert(audio_bitrate_reset(NULL) == 0);
   unsigned reports = 0;
   for (unsigned i = 0; i < 141; i++)
     reports += audio_bitrate_add(&meter, 680 + i % 3, 1024, 48000, i, i * 1024);
@@ -187,6 +188,16 @@ static void test_audio_bitrate_regression(__attribute__((unused)) void **state) 
 
   account_input_bitrate(&conn, ALAC_44100_S16_2, 1200, 352, 12, 4224, generation);
   assert(conn.input_bitrate.bytes == 1200 && conn.input_bitrate.samples == 352);
+
+  /* Reset/status metadata remain disabled when interval is non-positive. */
+  config.bitrate_stats_interval = 0.0;
+  test_audio_bitrate_stub_reset_metadata();
+  reset_input_bitrate(&conn);
+  assert(test_audio_bitrate_stub_send_count() == 0);
+
+  config.bitrate_stats_interval = -1.0;
+  reset_input_bitrate(&conn);
+  assert(test_audio_bitrate_stub_send_count() == 0);
   destroy_conn_mutexes(&conn);
 
   config.bitrate_stats_interval = 1.25;

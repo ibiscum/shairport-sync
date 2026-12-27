@@ -2302,7 +2302,8 @@ const char *pid_file_proc(void) {
 void exit_rtsp_listener() {
   debug(3, "exit_rtsp_listener begins");
   pthread_cancel(rtsp_listener_thread);
-  pthread_join(rtsp_listener_thread, NULL); // not sure you need this
+  if (exit_is_requested() == 0)
+    pthread_join(rtsp_listener_thread, NULL);
   debug(2, "exit_rtsp_listener ends");
 }
 

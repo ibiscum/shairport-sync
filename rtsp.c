@@ -318,10 +318,11 @@ void stop_play() {
 #ifdef CONFIG_MRP_RELAY
   int close_relays = 0;
 #endif
+  int connection_number_to_terminate = 0;
   pthread_rwlock_wrlock(&principal_conn_lock);
   if (principal_conn != NULL) {
     debug(1, "Connection %d: stop and close this connection.", principal_conn->connection_number);
-    terminate_conn(principal_conn->connection_number);
+    connection_number_to_terminate = principal_conn->connection_number;
 #ifdef CONFIG_AIRPLAY_2
     if (principal_conn->airplay_gid) {
       free(principal_conn->airplay_gid);
@@ -338,6 +339,8 @@ void stop_play() {
     debug(1, "Connection successfully closed.");
   }
   pthread_rwlock_unlock(&principal_conn_lock);
+  if (connection_number_to_terminate != 0)
+    terminate_conn(connection_number_to_terminate);
 #ifdef CONFIG_MRP_RELAY
   if (close_relays)
     mrp_relay_close_all();
@@ -390,6 +393,7 @@ play_lock_r get_play_lock(rtsp_conn_info *conn, int allow_session_interruption) 
 #ifdef CONFIG_MRP_RELAY
   int close_relays = 0;
 #endif
+  int previous_principal_connection_number = 0;
   if (conn != NULL) {
     debug(2, "Connection %d: (%s) get_play_lock with allow_session_interruption of %d.",
           conn->connection_number, get_category_string(conn->airplay_stream_category),
@@ -430,11 +434,11 @@ play_lock_r get_play_lock(rtsp_conn_info *conn, int allow_session_interruption) 
       debug(4, "Connection %d: (%s) about to be terminated.", principal_conn->connection_number,
             get_category_string(conn->airplay_stream_category));
       rtsp_conn_info *previous_principal_conn = principal_conn;
+      previous_principal_connection_number = previous_principal_conn->connection_number;
       principal_conn = conn; // make the conn the new principal_conn
       debug(4, "Connection %d: (%s) is pre-empting play lock from connection %d.",
             conn->connection_number, get_category_string(conn->airplay_stream_category),
             previous_principal_conn->connection_number);
-      terminate_conn(previous_principal_conn->connection_number);
       // config.airplay_statusflags |= (1 << 17); // ReceiverSessionIsActive
 #ifdef CONFIG_MRP_RELAY
       // Relay flag: advertised only if the sender said it supports relays
@@ -460,6 +464,8 @@ play_lock_r get_play_lock(rtsp_conn_info *conn, int allow_session_interruption) 
     if (close_relays)
       mrp_relay_close_all();
 #endif
+    if (previous_principal_connection_number != 0)
+      terminate_conn(previous_principal_connection_number);
   } else {
     debug(1, "get_play_lock must have a non-NULL conn.");
   }

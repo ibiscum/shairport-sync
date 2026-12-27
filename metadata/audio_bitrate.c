@@ -34,20 +34,25 @@
 #include <stdio.h>
 
 #ifdef CONFIG_METADATA
+#if (AUDIO_BITRATE_HISTORY_SIZE & (AUDIO_BITRATE_HISTORY_SIZE - 1)) != 0
+#error "AUDIO_BITRATE_HISTORY_SIZE must be a power of two"
+#endif
+
 static double clamped_bitrate_stats_interval_seconds(void) {
   if (config.bitrate_stats_interval > 0.0)
     return config.bitrate_stats_interval;
   return 0.0;
 }
 
-static uint64_t bitrate_report_interval_samples(uint32_t rate) {
-  double interval_seconds = clamped_bitrate_stats_interval_seconds();
+static uint64_t bitrate_report_interval_samples(uint32_t rate, double interval_seconds) {
   if (interval_seconds > 0.0)
     return (uint64_t)(interval_seconds * rate);
   return 5 * (uint64_t)rate;
 }
 
 int audio_bitrate_reset(audio_bitrate_meter *meter) {
+  if (meter == NULL)
+    return 0;
   int had_data = meter->have_packet;
   *meter = (audio_bitrate_meter){0};
   return had_data;
@@ -55,7 +60,7 @@ int audio_bitrate_reset(audio_bitrate_meter *meter) {
 
 static int audio_bitrate_is_duplicate(const audio_bitrate_meter *meter, uint32_t sequence,
                                       uint32_t timestamp) {
-  unsigned slot = sequence % AUDIO_BITRATE_HISTORY_SIZE;
+  unsigned slot = sequence & (AUDIO_BITRATE_HISTORY_SIZE - 1);
   return meter->packets[slot].valid && meter->packets[slot].sequence == sequence &&
          meter->packets[slot].timestamp == timestamp;
 }
@@ -78,29 +83,32 @@ int audio_bitrate_add(audio_bitrate_meter *meter, uint64_t bytes, uint32_t sampl
   meter->rate = rate;
   meter->bytes += bytes;
   meter->samples += samples;
-  unsigned slot = sequence % AUDIO_BITRATE_HISTORY_SIZE;
+  unsigned slot = sequence & (AUDIO_BITRATE_HISTORY_SIZE - 1);
   meter->packets[slot].sequence = sequence;
   meter->packets[slot].timestamp = timestamp;
   meter->packets[slot].valid = 1;
   meter->have_packet = 1;
-  uint64_t report_interval = bitrate_report_interval_samples(rate);
-  if (!meter->next_report)
+  double interval_seconds = clamped_bitrate_stats_interval_seconds();
+  if (!meter->next_report) {
+    uint64_t report_interval = bitrate_report_interval_samples(rate, interval_seconds);
     meter->next_report = report_interval;
+  }
   if (meter->samples < meter->next_report)
     return result;
+  uint64_t report_interval = bitrate_report_interval_samples(rate, interval_seconds);
   meter->next_report = meter->samples + report_interval;
   return result | AUDIO_BITRATE_REPORT;
 }
 
 /* Queue submission may take its mutex, but never waits for queue capacity. */
 static void publish_audio_bitrate(const audio_bitrate_meter *meter) {
+  if (clamped_bitrate_stats_interval_seconds() <= 0.0)
+    return;
   char text[96];
   int length = snprintf(text, sizeof(text), "%" PRIu64 "/%" PRIu64 "/%u", meter ? meter->bytes : 0,
                         meter ? meter->samples : 0, meter ? meter->rate : 0);
-  if (clamped_bitrate_stats_interval_seconds() > 0.0) {
-    if (length > 0 && (size_t)length < sizeof(text))
-      send_ssnc_metadata(METADATA_FOURCC('a', 'b', 'r', 't'), text, length, 0);
-  }
+  if (length > 0 && (size_t)length < sizeof(text))
+    send_ssnc_metadata(METADATA_FOURCC('a', 'b', 'r', 't'), text, length, 0);
 }
 
 void reset_input_bitrate(rtsp_conn_info *conn) {
@@ -164,9 +172,9 @@ void account_input_bitrate(rtsp_conn_info *conn, uint32_t ssrc, uint64_t bytes, 
 void report_player_counters(rtsp_conn_info *conn) {
   double interval_seconds = clamped_bitrate_stats_interval_seconds();
   if (interval_seconds > 0.0) {
+    uint64_t interval_ns = (uint64_t)(interval_seconds * 1E9);
     uint64_t stats_now = get_absolute_time_in_ns();
-    if (!conn->last_receiver_stats ||
-        stats_now - conn->last_receiver_stats >= (interval_seconds * 1E9)) {
+    if (!conn->last_receiver_stats || stats_now - conn->last_receiver_stats >= interval_ns) {
       uint64_t missing = 0, too_late = 0, retries = 0;
       pthread_mutex_lock_and_cleanup_push(&conn->ab_mutex);
       missing = conn->missing_packets;
@@ -177,54 +185,54 @@ void report_player_counters(rtsp_conn_info *conn) {
       char stats[80];
       int length = snprintf(stats, sizeof(stats), "%" PRIu64 "/%" PRIu64 "/%" PRIu64, missing,
                             too_late, retries);
-      
-        if (length > 0 && (size_t)length < sizeof(stats))
-          send_ssnc_metadata(METADATA_FOURCC('a', 'r', 's', 't'), stats, length, 0);
-  
+
+      if (length > 0 && (size_t)length < sizeof(stats))
+        send_ssnc_metadata(METADATA_FOURCC('a', 'r', 's', 't'), stats, length, 0);
+
       conn->last_receiver_stats = stats_now;
     }
   }
-  }
-  #else
-  int audio_bitrate_reset(audio_bitrate_meter *meter) {
-    if (meter != NULL)
-      *meter = (audio_bitrate_meter){0};
-    return 0;
-  }
+}
+#else
+int audio_bitrate_reset(audio_bitrate_meter *meter) {
+  if (meter != NULL)
+    *meter = (audio_bitrate_meter){0};
+  return 0;
+}
 
-  int audio_bitrate_add(audio_bitrate_meter *meter, uint64_t bytes, uint32_t samples, uint32_t rate,
-                        uint32_t sequence, uint32_t timestamp) {
-    (void)meter;
-    (void)bytes;
-    (void)samples;
-    (void)rate;
-    (void)sequence;
-    (void)timestamp;
-    return 0;
-  }
+int audio_bitrate_add(audio_bitrate_meter *meter, uint64_t bytes, uint32_t samples, uint32_t rate,
+                      uint32_t sequence, uint32_t timestamp) {
+  (void)meter;
+  (void)bytes;
+  (void)samples;
+  (void)rate;
+  (void)sequence;
+  (void)timestamp;
+  return 0;
+}
 
-  void reset_input_bitrate(rtsp_conn_info *conn) { (void)conn; }
+void reset_input_bitrate(rtsp_conn_info *conn) { (void)conn; }
 
-  uint64_t input_bitrate_packet_generation(rtsp_conn_info *conn, uint32_t ssrc, uint32_t sequence,
-                                           uint32_t timestamp, int32_t timestamp_gap) {
-    (void)conn;
-    (void)ssrc;
-    (void)sequence;
-    (void)timestamp;
-    (void)timestamp_gap;
-    return 0;
-  }
+uint64_t input_bitrate_packet_generation(rtsp_conn_info *conn, uint32_t ssrc, uint32_t sequence,
+                                         uint32_t timestamp, int32_t timestamp_gap) {
+  (void)conn;
+  (void)ssrc;
+  (void)sequence;
+  (void)timestamp;
+  (void)timestamp_gap;
+  return 0;
+}
 
-  void account_input_bitrate(rtsp_conn_info *conn, uint32_t ssrc, uint64_t bytes, uint32_t samples,
-                             uint32_t sequence, uint32_t timestamp, uint64_t generation) {
-    (void)conn;
-    (void)ssrc;
-    (void)bytes;
-    (void)samples;
-    (void)sequence;
-    (void)timestamp;
-    (void)generation;
-  }
+void account_input_bitrate(rtsp_conn_info *conn, uint32_t ssrc, uint64_t bytes, uint32_t samples,
+                           uint32_t sequence, uint32_t timestamp, uint64_t generation) {
+  (void)conn;
+  (void)ssrc;
+  (void)bytes;
+  (void)samples;
+  (void)sequence;
+  (void)timestamp;
+  (void)generation;
+}
 
-  void report_player_counters(rtsp_conn_info *conn) { (void)conn; }
-  #endif
+void report_player_counters(rtsp_conn_info *conn) { (void)conn; }
+#endif

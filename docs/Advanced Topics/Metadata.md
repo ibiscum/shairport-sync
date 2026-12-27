@@ -57,6 +57,91 @@ The UDP metadata format is very simple - the first four bytes are the metadata *
 (both are sent in network byte order - see https://github.com/mikebrady/shairport-sync-metadata-reader for a definition of those terms).
 The remaining bytes of the packet, if any, make up the raw value of the metadata.
 
+## Metadata queues: details and flow
+
+When metadata is enabled, each emitted metadata item is offered to each compiled metadata backend independently. The dispatcher is `send_metadata(...)`, which fans out to one or more queue-specific `send_metadata_to_*_queue(...)` functions.
+
+Each backend uses its own bounded producer-consumer queue:
+
+| Queue name | Compile-time gate | Consumer thread | Sink |
+|---|---|---|---|
+| `pipe` | `CONFIG_METADATA_PIPE` | `metadata_thread_function` | FIFO (`metadata.pipe_name`) as XML with base64 payloads |
+| `multicast` | `CONFIG_METADATA_MULTICAST` | `metadata_multicast_thread_function` | UDP packets (`metadata.socket_address` / `metadata.socket_port`) |
+| `hub` | `CONFIG_METADATA_HUB` | `metadata_hub_thread_function` | In-memory metadata hub used by higher-level integrations (including D-Bus-facing paths) |
+| `mqtt` | `CONFIG_MQTT` | `metadata_mqtt_thread_function` | MQTT publish path |
+
+Common queue behavior:
+
+- Capacity is 500 items per backend queue.
+- Queues are synchronized with a mutex and condition variables.
+- If an enqueue is non-blocking and the queue is full, the item is dropped with `EWOULDBLOCK`.
+- The familiar `metadata queue "pipe" full` message is emitted on this drop path for the `pipe` queue.
+- Queue pressure is isolated per backend: one slow backend does not stop other backends from dequeuing their own queue.
+
+### Architecture diagram
+
+```mermaid
+flowchart LR
+    P["Metadata producer paths"] --> D["send_metadata(...)"]
+
+    D --> QP["pipe queue (capacity 500)"]
+    D --> QM["multicast queue (capacity 500)"]
+    D --> QH["hub queue (capacity 500)"]
+    D --> QQ["mqtt queue (capacity 500)"]
+
+    QP --> TP[pipe worker thread]
+    QM --> TM[multicast worker thread]
+    QH --> TH[hub worker thread]
+    QQ --> TQ[mqtt worker thread]
+
+    TP --> SP[FIFO metadata pipe]
+    TM --> SM[UDP / multicast socket]
+    TH --> SH[metadata hub state]
+    TQ --> SQ[MQTT broker]
+```
+
+### Queue/backend state diagram
+
+```mermaid
+stateDiagram-v2
+    [*] --> NotInitialised
+    NotInitialised --> Initialised: metadata_*_queue_init()
+    Initialised --> Running: worker thread started
+    Running --> BacklogGrowing: producer rate > consumer rate
+    BacklogGrowing --> Running: consumer catches up
+    BacklogGrowing --> Full: queue reaches capacity (500)
+    Full --> Dropping: enqueue returns EWOULDBLOCK
+    Dropping --> BacklogGrowing: space appears again
+    Running --> SinkUnavailable: backend sink temporarily unavailable
+    SinkUnavailable --> Running: sink available again
+    Running --> Stopped: metadata_*_queue_stop()
+    Full --> Stopped: metadata_*_queue_stop()
+    Stopped --> [*]
+```
+
+### Sequence diagram (pipe backend example)
+
+```mermaid
+sequenceDiagram
+    participant Producer as Metadata producer
+    participant Dispatch as send_metadata(...)
+    participant PipeQ as pipe queue
+    participant PipeWorker as metadata_thread_function
+    participant FIFO as metadata.pipe_name FIFO reader
+
+    Producer->>Dispatch: emit metadata item
+    Dispatch->>PipeQ: send_metadata_to_pipe_queue(...)
+    alt queue has free slot
+        PipeQ-->>Dispatch: enqueue OK
+        PipeWorker->>PipeQ: pc_queue_get_item()
+        PipeQ-->>PipeWorker: item
+        PipeWorker->>FIFO: write item as XML/base64
+    else queue full
+        PipeQ-->>Dispatch: EWOULDBLOCK
+        Dispatch-->>Producer: drop item (logs "metadata queue \"pipe\" full")
+    end
+```
+
 ## Receiver measurements
 
 With metadata enabled, Shairport Sync sends these `ssnc` events. Each value is

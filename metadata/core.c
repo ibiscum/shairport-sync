@@ -253,13 +253,17 @@ void metadata_stop(void) {
 int send_metadata_to_queue(pc_queue *queue, const uint32_t type, const uint32_t code,
                            const char *data, const uint32_t length, rtsp_message *carrier,
                            int block) {
+  if (queue == NULL) {
+    debug(1, "send_metadata_to_queue called with NULL queue for type %x, code %x.", type, code);
+    return EINVAL;
+  }
 
   // clang-format off
   // parameters:
   //   type,
   //   code,
   //   pointer to data or NULL,
-  //   length of data or NULL,
+  //   length of data (zero if there is no payload),
   //   the rtsp_message or NULL,
 
   // the rtsp_message is sent for 'core' messages, because it contains the data
@@ -336,7 +340,7 @@ int send_metadata(const uint32_t type, const uint32_t code, const char *data, co
   
   int rc = 0;
   int this_rc;
-  if (config.metadata_enabled) {
+  if (metadata_running) {
 
 #ifdef CONFIG_METADATA_PIPE
     this_rc = send_metadata_to_pipe_queue(type, code, data, length, carrier, block);

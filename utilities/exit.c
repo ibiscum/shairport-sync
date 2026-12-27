@@ -102,3 +102,5 @@ void exit_request(const int exit_status_requested) {
   if (exit_manager_available == 0)
     _Exit(exit_status_requested);
 }
+
+int exit_is_requested(void) { return exit_request_flag != 0; }

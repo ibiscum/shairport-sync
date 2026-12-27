@@ -12,6 +12,22 @@
   - Switched runtime FIFO writes to non-blocking mode and changed full-pipe handling to return promptly with `-EAGAIN` instead of looping, preventing playback thread stalls when downstream readers (for example Snapcast) are congested.
 - `rtsp.c`
   - Hardened AirPlay 2 `TEARDOWN` handling: when a TEARDOWN arrives without a plist, stop playback (if running) and close the RTSP connection instead of leaving the session in a stale state.
+  - Avoided holding `principal_conn_lock` while cancelling/joining a pre-empted connection during play-lock handover and `stop_play()`, preventing lock inversion stalls where a terminating connection needs the same lock during cleanup.
+- `common.c`, `utilities/exit.c`, `utilities/exit.h`
+  - Prevented shutdown stalls when session-control hooks are configured as blocking: once process exit is requested (e.g. SIGTERM from systemd), `command_execute(...)` no longer waits for child hook completion, allowing thread joins and service teardown to proceed.
+- `shairport.c`
+  - Avoided blocking in `atexit` shutdown on `rtsp_listener_thread` join when process exit has already been requested, preventing SIGTERM stop timeouts caused by late listener/connection teardown during final process termination.
+- `metadata/audio_bitrate.c`
+  - Made `audio_bitrate_reset(...)` NULL-safe in metadata builds to match its stub build behavior and avoid inconsistent crash-prone semantics across build configurations.
+  - Optimized packet-history indexing with power-of-two masking instead of modulo and tightened report-path interval handling to avoid unnecessary per-packet conversions/work.
+- `metadata/core.c`
+  - Hardened `send_metadata_to_queue(...)` to reject a NULL queue with `EINVAL` instead of dereferencing it in the non-carrier data-duplication path.
+  - Clarified inline parameter documentation in `send_metadata_to_queue(...)` by replacing a contradictory “length ... or NULL” note for the non-pointer length argument.
+- `tests/test_audio_bitrate.c`
+  - Added regression checks for NULL-safe reset and for suppressing `abrt` reset metadata when `bitrate_stats_interval` is zero or negative.
+- `tests/test_metadata_core.c`
+  - Added regression coverage asserting that `send_metadata_to_queue(NULL, ...)` fails with `EINVAL` and leaves carrier reference counts unchanged.
+  - Corrected/extended regression coverage to assert that core metadata fanout is gated by `metadata_running` and to explicitly cover both running and not-running dispatch paths.
 - `tests/test_audio_pipe_regression.c`
   - Added regression coverage asserting that `audio_pipe` exits quickly with `-EAGAIN` when the FIFO is full.
 
@@ -19,6 +35,8 @@
 - `docs/Pipe-Audio-Backend-Flow.md`
   - Clarified that non-blocking FIFO handling applies to the Shairport Sync writer side and that
     FIFO congestion is surfaced as `EAGAIN`/`EWOULDBLOCK` while playback state handling continues.
+  - Added field findings and operational recommendations for Pipe + Snapcast/Snapserver congestion
+    scenarios, including expected AP2/metadata side-effects and mitigation guidance.
 
 ### 2026-12-12
 
