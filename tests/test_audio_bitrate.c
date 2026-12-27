@@ -11,6 +11,7 @@
 #include <string.h>
 
 #ifdef CONFIG_METADATA
+#include "common.h"
 #include "metadata/audio_bitrate.h"
 #include "metadata/core.h"
 

@@ -53,6 +53,7 @@
   - Simplified FIFO-path handling by reusing `config.metadata_pipename` directly in open/init paths, removing unnecessary heap allocation/copy work from metadata hot paths.
   - Reduced per-message formatting overhead by emitting fixed XML fragments as static literals and using a const payload cursor in base64 chunking.
   - Ensured `metadata_pipe_queue_stop()` closes any open FIFO descriptor as part of teardown, keeping stop semantics explicit even when the worker thread is absent.
+  - Restored explicit header dependencies (`common.h`, `<unistd.h>`) so pipe metadata builds continue to resolve `config` and pipe I/O helper prototypes under strict compiler settings.
 - `metadata/metadata_hub_handle_command_plist.c`
   - Fixed merge-policy handling for `updateMRNowPlayingInfo`: when merge mode is requested and no prior `npi_plist` exists, initialise it from incoming params instead of attempting an in-place merge into `NULL`.
   - Added shared metadata-emission helpers to reduce repeated pipe/MQTT fanout code and switched metadata send calls to explicit `METADATA_FOURCC(...)` constants for consistency and portability.
@@ -61,6 +62,7 @@
   - Clarified non-AirPlay-2 API contract: the handler is a no-op stub and accepts an opaque pointer so plist headers are not required in no-AP2 builds.
 - `tests/test_audio_bitrate.c`
   - Added regression checks for NULL-safe reset and for suppressing `abrt` reset metadata when `bitrate_stats_interval` is zero or negative.
+  - Included `common.h` explicitly in metadata-enabled builds so the `config` declaration used by interval/accounting assertions remains available under strict compile settings.
 - `tests/test_metadata_core.c`
   - Added regression coverage asserting that `send_metadata_to_queue(NULL, ...)` fails with `EINVAL` and leaves carrier reference counts unchanged.
   - Corrected/extended regression coverage to assert that core metadata fanout is gated by `metadata_running` and to explicitly cover both running and not-running dispatch paths.
@@ -96,6 +98,8 @@
   - Added regression coverage asserting that `audio_pipe` exits quickly with `-EAGAIN` when the FIFO is full.
 
 ### Documentation
+- `README.md`
+  - Simplified the full-feature configure example by removing redundant `--with-pkg-config` (enabled by default) and documenting that `--with-mrp-relay` requires `--with-airplay-2`.
 - `docs/Pipe-Audio-Backend-Flow.md`
   - Clarified that non-blocking FIFO handling applies to the Shairport Sync writer side and that
     FIFO congestion is surfaced as `EAGAIN`/`EWOULDBLOCK` while playback state handling continues.

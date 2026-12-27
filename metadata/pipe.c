@@ -1,4 +1,5 @@
 #include "pipe.h"
+#include "common.h"
 #include "core.h"
 #include "pc_queue.h"
 
@@ -7,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 static int fd = -1; // the pipe file descriptor
 
