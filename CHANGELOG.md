@@ -5,6 +5,21 @@
 ### Release
 - Friendly-fork release version set to `5.8.2-ibiscum.1` (SemVer pre-release suffix style).
 
+### 2026-12-27
+
+#### Fixed
+- `audio_pipe.c`
+  - Switched runtime FIFO writes to non-blocking mode and changed full-pipe handling to return promptly with `-EAGAIN` instead of looping, preventing playback thread stalls when downstream readers (for example Snapcast) are congested.
+- `rtsp.c`
+  - Hardened AirPlay 2 `TEARDOWN` handling: when a TEARDOWN arrives without a plist, stop playback (if running) and close the RTSP connection instead of leaving the session in a stale state.
+- `tests/test_audio_pipe_regression.c`
+  - Added regression coverage asserting that `audio_pipe` exits quickly with `-EAGAIN` when the FIFO is full.
+
+#### Documentation
+- `docs/Pipe-Audio-Backend-Flow.md`
+  - Clarified that non-blocking FIFO handling applies to the Shairport Sync writer side and that
+    FIFO congestion is surfaced as `EAGAIN`/`EWOULDBLOCK` while playback state handling continues.
+
 ### 2026-12-12
 
 #### Fixed

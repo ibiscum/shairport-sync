@@ -2430,11 +2430,23 @@ void handle_teardown_2(rtsp_conn_info *conn, __attribute__((unused)) rtsp_messag
     }
     plist_free(messagePlist);
   } else {
-    debug(1,
-          "Connection %d from \"%s\": TEARDOWN (AP2 %s) %s Content-Length %d has no plist -- "
-          "nothing done.",
-          conn->connection_number, conn->ap2_client_name,
-          get_category_string(conn->airplay_stream_category), req->path, req->contentlength);
+    if (conn->player_thread) {
+      debug(2,
+            "Connection %d from \"%s\": TEARDOWN (AP2 %s) %s Content-Length %d has no plist -- "
+            "stopping the player and closing the connection.",
+            conn->connection_number, conn->ap2_client_name,
+            get_category_string(conn->airplay_stream_category), req->path, req->contentlength);
+      player_stop(conn);
+      activity_monitor_signify_activity(0);
+    } else {
+      debug(2,
+            "Connection %d from \"%s\": TEARDOWN (AP2 %s) %s Content-Length %d has no plist -- "
+            "closing the connection.",
+            conn->connection_number, conn->ap2_client_name,
+            get_category_string(conn->airplay_stream_category), req->path, req->contentlength);
+    }
+    msg_add_header(resp, "Connection", "close");
+    conn->stop = 1;
   }
   resp->respcode = 200;
 }

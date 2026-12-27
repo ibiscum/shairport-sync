@@ -181,7 +181,10 @@ Interpretation:
 1. If FIFO is not open, retries opening it.
 2. If open, computes bytes to write from sample count and `bytes_per_frame`.
 3. Writes raw PCM bytes directly to FIFO.
-4. Suppresses repeated warning spam by logging non-EPIPE write errors once.
+4. Uses a non-blocking writer FD (Shairport Sync side) so a full FIFO does not stall the player
+   thread; full-pipe conditions return `-EAGAIN` and the current block is dropped.
+5. Suppresses repeated warning spam by logging congestion/non-EPIPE errors once until writes
+   succeed again.
 
 Behavior with no reader:
 
@@ -201,6 +204,8 @@ Behavior with no reader:
 ## Error Handling Notes
 
 - ENXIO on open is expected when no reader is attached.
+- EAGAIN / EWOULDBLOCK on write means the FIFO is full (downstream congestion); Shairport Sync
+  keeps running and retries on later blocks.
 - EPIPE on write is treated as expected disconnect behavior.
 - Other write/open errors are logged.
 

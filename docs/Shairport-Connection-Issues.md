@@ -24,6 +24,10 @@ This note captures current findings from investigating intermittent AirPlay reco
    - While failing, the sender could connect then quickly drop.
    - After a full restart of `snapserver` and `shairport-sync`, reconnect stabilized and remained established.
 
+5. **FIFO congestion can contribute when using `pipe` transport.**
+   - If the downstream FIFO reader stalls (for example during `snapserver` restart/load), legacy blocking writes can delay teardown/playback state changes.
+   - Keep `snapserver` healthy before restarting `shairport-sync`, and prefer builds that include non-blocking FIFO congestion handling.
+
 ## Confirmed Working Recovery Sequence
 
 Use this order:
