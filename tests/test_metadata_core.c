@@ -186,6 +186,43 @@ static void test_send_metadata_to_queue_invalid_null_data(__attribute__((unused)
   pc_queue_delete(&queue);
 }
 
+static void test_send_metadata_to_queue_accepts_empty_payload(__attribute__((unused)) void **state) {
+  pc_queue queue;
+  metadata_package storage[1];
+  metadata_package item;
+  reset_counters();
+  pc_queue_init(&queue, (char *)storage, sizeof(metadata_package), 1, "core-regression");
+
+  assert(send_metadata_to_queue(&queue, METADATA_FOURCC('s', 's', 'n', 'c'),
+                                METADATA_FOURCC('z', 'e', 'r', 'o'), NULL, 0, NULL, 0) == 0);
+  assert(queue.count == 1);
+  assert(pc_queue_get_item(&queue, &item) == 0);
+  assert(item.data == NULL);
+  assert(item.length == 0);
+  metadata_pack_cleanup_function(&item);
+  assert(retained_messages == 0 && released_messages == 0);
+  pc_queue_delete(&queue);
+}
+
+static void
+test_send_metadata_to_queue_ignores_pointer_for_zero_length(__attribute__((unused)) void **state) {
+  pc_queue queue;
+  metadata_package storage[1];
+  metadata_package item;
+  reset_counters();
+  pc_queue_init(&queue, (char *)storage, sizeof(metadata_package), 1, "core-regression");
+
+  assert(send_metadata_to_queue(&queue, METADATA_FOURCC('s', 's', 'n', 'c'),
+                                METADATA_FOURCC('e', 'm', 'p', 't'), "marker", 0, NULL, 0) ==
+         0);
+  assert(pc_queue_get_item(&queue, &item) == 0);
+  assert(item.data == NULL);
+  assert(item.length == 0);
+  metadata_pack_cleanup_function(&item);
+  assert(retained_messages == 0 && released_messages == 0);
+  pc_queue_delete(&queue);
+}
+
 static void test_send_metadata_to_queue_rejects_null_queue(__attribute__((unused)) void **state) {
   rtsp_message msg = {.index_number = 11, .referenceCount = 1};
   reset_counters();
@@ -240,6 +277,8 @@ int main(void) {
       cmocka_unit_test(test_send_metadata_first_error_wins),
       cmocka_unit_test(test_send_ssnc_metadata_sets_ssnc_type),
       cmocka_unit_test(test_send_metadata_to_queue_invalid_null_data),
+      cmocka_unit_test(test_send_metadata_to_queue_accepts_empty_payload),
+      cmocka_unit_test(test_send_metadata_to_queue_ignores_pointer_for_zero_length),
       cmocka_unit_test(test_send_metadata_to_queue_rejects_null_queue),
       cmocka_unit_test(test_carrier_retain_release_paths),
   };

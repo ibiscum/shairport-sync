@@ -7,6 +7,7 @@
 #include <sys/types.h>
 
 #include <errno.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -19,11 +20,12 @@
 static int metadata_sock = -1;
 static struct sockaddr_in metadata_sockaddr;
 static char *metadata_sockmsg;
+static size_t metadata_sockmsg_allocated_len;
 pc_queue metadata_multicast_queue;
 #define metadata_multicast_queue_size 500
 metadata_package metadata_multicast_queue_items[metadata_multicast_queue_size];
 pthread_t metadata_multicast_thread;
-static int metadata_multicast_queue_initialised;
+static atomic_int metadata_multicast_queue_initialised;
 
 void metadata_delete_multicast_socket(void);
 
@@ -51,12 +53,10 @@ static size_t metadata_multicast_cfg_sockmsglength(void) {
 #endif
 }
 
-void metadata_delete_multicast_socket(void);
-
-void metadata_delete_multicast_socket(void);
-
 int send_metadata_to_multicast_queue(const uint32_t type, const uint32_t code, const char *data,
                                      const uint32_t length, rtsp_message *carrier, int block) {
+  if (!atomic_load_explicit(&metadata_multicast_queue_initialised, memory_order_acquire))
+    return ENODEV;
   return send_metadata_to_queue(&metadata_multicast_queue, type, code, data, length, carrier,
                                 block);
 }
@@ -84,6 +84,7 @@ void metadata_create_multicast_socket(void) {
       metadata_sockmsg = malloc(sockmsg_len);
       if (metadata_sockmsg) {
         memset(metadata_sockmsg, 0, sockmsg_len);
+        metadata_sockmsg_allocated_len = sockmsg_len;
       } else {
         die("Could not malloc metadata multicast socket buffer");
       }
@@ -101,6 +102,7 @@ void metadata_delete_multicast_socket(void) {
     free(metadata_sockmsg);
     metadata_sockmsg = NULL;
   }
+  metadata_sockmsg_allocated_len = 0;
 }
 
 void metadata_multicast_process(uint32_t type, uint32_t code, char *data, uint32_t length) {
@@ -114,7 +116,7 @@ void metadata_multicast_process(uint32_t type, uint32_t code, char *data, uint32
     return;
   }
 
-  size_t sockmsg_len = metadata_multicast_cfg_sockmsglength();
+  size_t sockmsg_len = metadata_sockmsg_allocated_len;
   if (sockmsg_len <= 24) {
     debug(1,
           "Invalid metadata_sockmsglength value %zu for multicast metadata. Must be > 24.",
@@ -122,7 +124,7 @@ void metadata_multicast_process(uint32_t type, uint32_t code, char *data, uint32
     return;
   }
 
-  if (length < sockmsg_len - 8) {
+  if (length <= sockmsg_len - 8) {
     char *ptr = metadata_sockmsg;
     uint32_t v;
     v = htonl(type);
@@ -148,7 +150,7 @@ void metadata_multicast_process(uint32_t type, uint32_t code, char *data, uint32
     uint32_t remaining = length;
     uint32_t v;
     char *data_crsr = data;
-    do {
+    while (remaining > 0) {
       char *ptr = metadata_sockmsg;
       memcpy(ptr, "ssncchnk", 8);
       ptr += 8;
@@ -175,9 +177,7 @@ void metadata_multicast_process(uint32_t type, uint32_t code, char *data, uint32
         debug(1, "Error %d sending chunked multicast metadata packet.", errno);
       chunk_ix++;
       remaining -= datalen;
-      if (remaining == 0)
-        break;
-    } while (1);
+    }
   }
 }
 
@@ -219,14 +219,20 @@ void *metadata_multicast_thread_function(__attribute__((unused)) void *ignore) {
 }
 
 void metadata_multicast_queue_init(void) {
+  if (atomic_load_explicit(&metadata_multicast_queue_initialised, memory_order_acquire))
+    return;
+
   // create a pc_queue for the metadata_multicast_queue
   pc_queue_init(&metadata_multicast_queue, (char *)&metadata_multicast_queue_items,
                 sizeof(metadata_package), metadata_multicast_queue_size, "multicast");
-  metadata_multicast_queue_initialised = 1;
   if (named_pthread_create(&metadata_multicast_thread, NULL, metadata_multicast_thread_function,
                            NULL, "metadata mcst") != 0) {
     debug(1, "Failed to create metadata multicast thread!");
+    metadata_queue_delete(&metadata_multicast_queue);
+    atomic_store_explicit(&metadata_multicast_queue_initialised, 0, memory_order_release);
+    return;
   }
+  atomic_store_explicit(&metadata_multicast_queue_initialised, 1, memory_order_release);
 }
 
 void metadata_multicast_queue_stop(void) {
@@ -236,8 +242,8 @@ void metadata_multicast_queue_stop(void) {
     metadata_multicast_thread = 0;
     // debug(2, "metadata stop multicast done.");
   }
-  if (metadata_multicast_queue_initialised) {
+  if (atomic_load_explicit(&metadata_multicast_queue_initialised, memory_order_acquire)) {
     metadata_queue_delete(&metadata_multicast_queue);
-    metadata_multicast_queue_initialised = 0;
+    atomic_store_explicit(&metadata_multicast_queue_initialised, 0, memory_order_release);
   }
 }

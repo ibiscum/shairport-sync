@@ -1,9 +1,8 @@
 #pragma once
 #include "common.h"
 #include "rtsp.h"
-#include <pthread.h>
 
-#define number_of_watchers 3
+#define METADATA_HUB_WATCHER_SLOTS 3
 
 typedef enum {
   PS_NOT_AVAILABLE = 0,
@@ -64,15 +63,16 @@ typedef struct metadata_npi_bundle { // now playing information
   char *sort_album;
   char *sort_composer;
   uint64_record_t songtime_in_microseconds;
-  int playing_state; // this is unreliable, but 1 seems to mean in playing mode, 2 seems to mean not
-                     // in tune playing mode, even if audio is being streamed...
+  int playing_state; // this is unreliable, but 1 seems to mean in playing mode, 2 seems to mean
+                     // not in tune-playing mode, even if audio is being streamed...
   // We'll use it so that we will only recognise and increment progress if we have a progress string
   // and the playing_state is 1.
 #ifdef CONFIG_AIRPLAY_2
-  uint64_record_t elapsedTimeOnReceiptOfNowPlayingInfo; // valid if nowPlayingInfo has been received. 
-  uint64_t framesPlayedOnReceiptOfNowPlayingInfo; // a snapshot of frames played at the time the npi was received.
+  uint64_record_t elapsedTimeOnReceiptOfNowPlayingInfo; // valid if nowPlayingInfo has been received
+  uint64_t
+      framesPlayedOnReceiptOfNowPlayingInfo; // snapshot of frames played when the npi was received
   double playbackRate; // taken from npi
-  plist_t npi_plist; // this can contain information a lot more than we use...
+  plist_t npi_plist; // can contain more information than is currently used
 #endif
 } metadata_npi_bundle;
 
@@ -92,11 +92,11 @@ typedef struct metadata_bundle {
   int dacp_server_active; // true if there's a reachable DACP server (assumed to be the Airplay
                           // client) ; false otherwise
   int advanced_dacp_server_active; // true if there's a reachable DACP server with iTunes
-                                   // capabilitiues
+                                   // capabilities
                                    // ; false otherwise
   int dacp_server_has_been_active; // basically this is a delayed version of dacp_server_active,
-  // used detect transitions between server activity being on or off
-  // e.g. to reease metadata when a server goes inactive, but not if it's permanently
+  // used to detect transitions between server activity being on or off
+  // e.g. to release metadata when a server goes inactive, but not if it's permanently
   // inactive.
   play_status_type play_status; // this is the state the client is in
   shuffle_status_type shuffle_status;
@@ -116,13 +116,13 @@ typedef struct metadata_bundle {
 
 extern struct metadata_bundle metadata_store;
 extern metadata_watcher
-    metadata_watchers[number_of_watchers]; // functions to call if the metadata is changed.
+    metadata_watchers[METADATA_HUB_WATCHER_SLOTS]; // functions to call when metadata changes.
 
 void add_metadata_watcher(metadata_watcher fn);
 
 void metadata_hub_init(void);
 void metadata_hub_stop(void);
-void metadata_hub_process_metadata(uint32_t type, uint32_t code, char *data, uint32_t length);
+void metadata_hub_process_metadata(uint32_t type, uint32_t code, const char *data, uint32_t length);
 int metadata_hub_process_picture(const char *data, const size_t length);
 void metadata_hub_reset_npi(metadata_npi_bundle *npi); // reset "now playing" information
 

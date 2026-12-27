@@ -1,9 +1,8 @@
 #pragma once
 
-#include "common.h"
 #include "pc_queue.h"
 #include "rtsp.h"
-#include <pthread.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define METADATA_FOURCC(a, b, c, d)                                                     \
@@ -51,7 +50,8 @@ int send_metadata(const uint32_t type, const uint32_t code, const char *data, co
                   rtsp_message *carrier, int block);
 
 // Send metadata with type 'ssnc' and the given code, data and length.
-// If no carrier is provided, payload data is duplicated for queue ownership
-// and released by metadata_pack_cleanup_function after consumption.
+// Payload data is duplicated for queue ownership when data is non-NULL and
+// length is non-zero, and is released by metadata_pack_cleanup_function after
+// consumption.
 int send_ssnc_metadata(const uint32_t code, const char *data, const uint32_t length,
                        const int block);

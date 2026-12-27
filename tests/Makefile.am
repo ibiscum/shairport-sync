@@ -32,7 +32,10 @@ check_PROGRAMS = \
 	test_metadata_hub_handle_command_plist_header_self_containment \
 	test_metadata_hub_handle_command_plist_header_self_containment_no_ap2 \
 	test_metadata_hub_handle_command_plist_header_api_contract \
+	test_metadata_hub_handle_command_plist \
 	test_metadata_hub_header_api_contract \
+	test_metadata_multicast_header_self_containment \
+	test_metadata_multicast_header_api_contract \
 	test_metadata_fourcc \
 	test_mdns_minimal \
 	test_mdns_avahi_regression \
@@ -60,6 +63,7 @@ check_PROGRAMS = \
 	test_pair_tlv_regression \
 	test_audio_bitrate \
 	test_metadata_queue \
+	test_pc_queue_header_self_containment \
 	test_pc_queue_header_api_contract \
 	test_shairport_cli_regression
 if USE_METADATA_HUB
@@ -238,9 +242,25 @@ test_metadata_hub_handle_command_plist_header_api_contract_SOURCES = \
 	test_metadata_hub_handle_command_plist_header_api_contract.c
 test_metadata_hub_handle_command_plist_header_api_contract_LDFLAGS = -pthread
 
+test_metadata_hub_handle_command_plist_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread \
+	-UCONFIG_OPENSSL -UCONFIG_MBEDTLS -UCONFIG_POLARSSL
+test_metadata_hub_handle_command_plist_SOURCES = test_metadata_hub_handle_command_plist.c
+test_metadata_hub_handle_command_plist_LDFLAGS = -pthread
+test_metadata_hub_handle_command_plist_LDADD = $(CMOCKA_LIBS)
+
 test_metadata_hub_header_api_contract_CFLAGS = $(AM_CFLAGS) -pthread
 test_metadata_hub_header_api_contract_SOURCES = test_metadata_hub_header_api_contract.c
 test_metadata_hub_header_api_contract_LDFLAGS = -pthread
+
+test_metadata_multicast_header_self_containment_CFLAGS = $(AM_CFLAGS) -pthread
+test_metadata_multicast_header_self_containment_SOURCES = \
+	test_metadata_multicast_header_self_containment.c
+test_metadata_multicast_header_self_containment_LDFLAGS = -pthread
+
+test_metadata_multicast_header_api_contract_CFLAGS = $(AM_CFLAGS) -pthread
+test_metadata_multicast_header_api_contract_SOURCES = \
+	test_metadata_multicast_header_api_contract.c
+test_metadata_multicast_header_api_contract_LDFLAGS = -pthread
 
 if USE_METADATA_HUB
 test_metadata_hub_CFLAGS = $(AM_CFLAGS) -pthread -UCONFIG_OPENSSL -UCONFIG_MBEDTLS -UCONFIG_POLARSSL -UCONFIG_AIRPLAY_2
@@ -421,6 +441,11 @@ test_metadata_queue_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
 test_metadata_queue_SOURCES = test_metadata_queue.c
 test_metadata_queue_LDFLAGS = -pthread
 test_metadata_queue_LDADD = $(CMOCKA_LIBS)
+
+test_pc_queue_header_self_containment_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
+test_pc_queue_header_self_containment_SOURCES = test_pc_queue_header_self_containment.c
+test_pc_queue_header_self_containment_LDFLAGS = -pthread
+test_pc_queue_header_self_containment_LDADD = $(CMOCKA_LIBS)
 
 test_pc_queue_header_api_contract_CFLAGS = $(AM_CFLAGS) $(CMOCKA_CFLAGS) -pthread
 test_pc_queue_header_api_contract_SOURCES = test_pc_queue_header_api_contract.c

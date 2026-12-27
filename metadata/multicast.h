@@ -1,7 +1,7 @@
 #pragma once
 
 #include "rtsp.h"
-#include <inttypes.h>
+#include <stdint.h>
 
 void metadata_multicast_queue_init(void);
 void metadata_multicast_queue_stop(void);

@@ -73,6 +73,33 @@ void plist_merge(plist_t base, plist_t changes) {
   free(it);
 }
 
+static void emit_metadata_bytes(uint32_t type, uint32_t code, const char *data, uint32_t length) {
+#ifdef CONFIG_METADATA_PIPE
+  send_metadata_to_pipe_queue(type, code, data, length, NULL, 0);
+#endif
+#ifdef CONFIG_MQTT
+  send_metadata_to_mqtt_queue(type, code, data, length, NULL, 0);
+#endif
+}
+
+static void update_and_emit_core_string_field(plist_t npi_plist, const char *key, char **store_field,
+                                              uint32_t code, int *metadata_changed) {
+  plist_t item = plist_dict_get_item(npi_plist, key);
+  if (item == NULL)
+    return;
+
+  char *value = NULL;
+  plist_get_string_val(item, &value);
+  if (value == NULL) {
+    debug(1, "NowPlayingInfo field \"%s\" has no string value.", key);
+    return;
+  }
+
+  *metadata_changed |= update_string_record(store_field, value);
+  emit_metadata_bytes(METADATA_FOURCC('c', 'o', 'r', 'e'), code, value, strlen(value));
+  free(value);
+}
+
 void metadata_hub_handle_command_plist(rtsp_conn_info *conn, const plist_t command_dict) {
   uint64_t reception_time = get_absolute_time_in_ns();
   if (command_dict != NULL) {
@@ -124,13 +151,19 @@ void metadata_hub_handle_command_plist(rtsp_conn_info *conn, const plist_t comma
                     metadata_store.npi.npi_plist = plist_copy(npi_params);
                   } else {
                     debug(4, "merging metadata");
-                    plist_merge(metadata_store.npi.npi_plist, npi_params);
+                    if (metadata_store.npi.npi_plist == NULL) {
+                      metadata_store.npi.npi_plist = plist_copy(npi_params);
+                    } else {
+                      plist_merge(metadata_store.npi.npi_plist, npi_params);
+                    }
                   }
 
                   if (metadata_store.npi.npi_plist != NULL) {
 
 #ifdef CONFIG_METADATA_PIPE
-                    send_metadata_to_pipe_queue('ssnc', 'mdst', NULL, 0, NULL, 0);
+                    send_metadata_to_pipe_queue(METADATA_FOURCC('s', 's', 'n', 'c'),
+                                                METADATA_FOURCC('m', 'd', 's', 't'), NULL, 0, NULL,
+                                                0);
 #endif
 
                     // If we have a kMRMediaRemoteNowPlayingInfoArtworkData item, which
@@ -146,12 +179,8 @@ void metadata_hub_handle_command_plist(rtsp_conn_info *conn, const plist_t comma
                       if (metadata_hub_process_picture(buff, length_size) != 0) {
                         metadata_changed |= 1;
                         // only send the picture to MQTT if it has changed...
-#ifdef CONFIG_METADATA_PIPE
-                        send_metadata_to_pipe_queue('ssnc', 'PICT', buff, length, NULL, 0);
-#endif
-#ifdef CONFIG_MQTT
-                        send_metadata_to_mqtt_queue('ssnc', 'PICT', buff, length, NULL, 0);
-#endif
+                        emit_metadata_bytes(METADATA_FOURCC('s', 's', 'n', 'c'),
+                                            METADATA_FOURCC('P', 'I', 'C', 'T'), buff, length);
                       }
                       plist_dict_set_item(metadata_store.npi.npi_plist,
                                           "kShairportSyncNowPlayingInfoArtworkFilePath",
@@ -162,44 +191,16 @@ void metadata_hub_handle_command_plist(rtsp_conn_info *conn, const plist_t comma
                     }
 
                     // look for album name
-                    plist_t album_item = plist_dict_get_item(metadata_store.npi.npi_plist,
-                                                             "kMRMediaRemoteNowPlayingInfoAlbum");
-                    if (album_item != NULL) {
-                      char *album_name = NULL;
-                      plist_get_string_val(album_item, &album_name);
-                      // debug(1, "Send album name: \"%s\".", album_name);
-                      metadata_changed |=
-                          update_string_record(&metadata_store.npi.album_name, album_name);
-#ifdef CONFIG_METADATA_PIPE
-                      send_metadata_to_pipe_queue('core', 'asal', album_name, strlen(album_name),
-                                                  NULL, 0);
-#endif
-#ifdef CONFIG_MQTT
-                      send_metadata_to_mqtt_queue('core', 'asal', album_name, strlen(album_name),
-                                                  NULL, 0);
-#endif
-                      free(album_name);
-                    }
+                    update_and_emit_core_string_field(
+                        metadata_store.npi.npi_plist, "kMRMediaRemoteNowPlayingInfoAlbum",
+                        &metadata_store.npi.album_name, METADATA_FOURCC('a', 's', 'a', 'l'),
+                        &metadata_changed);
 
                     // look for track title
-                    plist_t track_title_item = plist_dict_get_item(
-                        metadata_store.npi.npi_plist, "kMRMediaRemoteNowPlayingInfoTitle");
-                    if (track_title_item != NULL) {
-                      char *track_title = NULL;
-                      plist_get_string_val(track_title_item, &track_title);
-                      // debug(1, "Send track title: \"%s\".", track_title);
-                      metadata_changed |=
-                          update_string_record(&metadata_store.npi.track_name, track_title);
-#ifdef CONFIG_METADATA_PIPE
-                      send_metadata_to_pipe_queue('core', 'minm', track_title, strlen(track_title),
-                                                  NULL, 0);
-#endif
-#ifdef CONFIG_MQTT
-                      send_metadata_to_mqtt_queue('core', 'minm', track_title, strlen(track_title),
-                                                  NULL, 0);
-#endif
-                      free(track_title);
-                    }
+                    update_and_emit_core_string_field(
+                        metadata_store.npi.npi_plist, "kMRMediaRemoteNowPlayingInfoTitle",
+                        &metadata_store.npi.track_name, METADATA_FOURCC('m', 'i', 'n', 'm'),
+                        &metadata_changed);
 
                     // look for track_number
                     plist_t track_number_item = plist_dict_get_item(
@@ -223,14 +224,9 @@ void metadata_hub_handle_command_plist(rtsp_conn_info *conn, const plist_t comma
                           update_uint64_record(&metadata_store.npi.item_id, track_id);
                       // now we need to turn it into network byte order...
                       track_id = hton64(track_id);
-#ifdef CONFIG_METADATA_PIPE
-                      send_metadata_to_pipe_queue('core', 'mper', (const char *)&track_id,
-                                                  sizeof(track_id), NULL, 0);
-#endif
-#ifdef CONFIG_MQTT
-                      send_metadata_to_mqtt_queue('core', 'mper', (const char *)&track_id,
-                                                  sizeof(track_id), NULL, 0);
-#endif
+                      emit_metadata_bytes(METADATA_FOURCC('c', 'o', 'r', 'e'),
+                                          METADATA_FOURCC('m', 'p', 'e', 'r'),
+                                          (const char *)&track_id, sizeof(track_id));
                     }
 
                     // look for song data kind
@@ -242,55 +238,22 @@ void metadata_hub_handle_command_plist(rtsp_conn_info *conn, const plist_t comma
                       // debug(1, "Send track kind: %u", always_live);
                       metadata_changed |=
                           update_uint64_record(&metadata_store.npi.song_data_kind, always_live);
-#ifdef CONFIG_METADATA_PIPE
-                      send_metadata_to_pipe_queue('core', 'asdk', (const char *)&always_live,
-                                                  sizeof(always_live), NULL, 0);
-#endif
-#ifdef CONFIG_MQTT
-                      send_metadata_to_mqtt_queue('core', 'asdk', (const char *)&always_live,
-                                                  sizeof(always_live), NULL, 0);
-#endif
+                      emit_metadata_bytes(METADATA_FOURCC('c', 'o', 'r', 'e'),
+                                          METADATA_FOURCC('a', 's', 'd', 'k'),
+                                          (const char *)&always_live, sizeof(always_live));
                     }
 
                     // look for genre
-                    plist_t genre_item = plist_dict_get_item(metadata_store.npi.npi_plist,
-                                                             "kMRMediaRemoteNowPlayingInfoGenre");
-                    if (genre_item != NULL) {
-                      char *genre_name = NULL;
-                      plist_get_string_val(genre_item, &genre_name);
-                      // debug(1, "Send genre: \"%s\".", genre_name);
-                      metadata_changed |=
-                          update_string_record(&metadata_store.npi.genre, genre_name);
-#ifdef CONFIG_METADATA_PIPE
-                      send_metadata_to_pipe_queue('core', 'asgn', genre_name, strlen(genre_name),
-                                                  NULL, 0);
-#endif
-#ifdef CONFIG_MQTT
-                      send_metadata_to_mqtt_queue('core', 'asgn', genre_name, strlen(genre_name),
-                                                  NULL, 0);
-#endif
-                      free(genre_name);
-                    }
+                    update_and_emit_core_string_field(
+                        metadata_store.npi.npi_plist, "kMRMediaRemoteNowPlayingInfoGenre",
+                        &metadata_store.npi.genre, METADATA_FOURCC('a', 's', 'g', 'n'),
+                        &metadata_changed);
 
                     // look for artist name
-                    plist_t artist_item = plist_dict_get_item(metadata_store.npi.npi_plist,
-                                                              "kMRMediaRemoteNowPlayingInfoArtist");
-                    if (artist_item != NULL) {
-                      char *artist_name = NULL;
-                      plist_get_string_val(artist_item, &artist_name);
-                      // debug(1, "Send artist name: \"%s\".", artist_name);
-                      metadata_changed |=
-                          update_string_record(&metadata_store.npi.artist_name, artist_name);
-#ifdef CONFIG_METADATA_PIPE
-                      send_metadata_to_pipe_queue('core', 'asar', artist_name, strlen(artist_name),
-                                                  NULL, 0);
-#endif
-#ifdef CONFIG_MQTT
-                      send_metadata_to_mqtt_queue('core', 'asar', artist_name, strlen(artist_name),
-                                                  NULL, 0);
-#endif
-                      free(artist_name);
-                    }
+                    update_and_emit_core_string_field(
+                        metadata_store.npi.npi_plist, "kMRMediaRemoteNowPlayingInfoArtist",
+                        &metadata_store.npi.artist_name, METADATA_FOURCC('a', 's', 'a', 'r'),
+                        &metadata_changed);
 
                     // look for composer name
                     plist_t composer_item = plist_dict_get_item(
@@ -320,12 +283,16 @@ void metadata_hub_handle_command_plist(rtsp_conn_info *conn, const plist_t comma
                       duration_ms = htonl(duration_ms); // convert to network byte order
 
 #ifdef CONFIG_METADATA_PIPE
-                      send_metadata_to_pipe_queue('core', 'astm', (const char *)&duration_ms,
-                                                  sizeof(duration_ms), NULL, 0);
+                      send_metadata_to_pipe_queue(METADATA_FOURCC('c', 'o', 'r', 'e'),
+                                                  METADATA_FOURCC('a', 's', 't', 'm'),
+                                                  (const char *)&duration_ms, sizeof(duration_ms),
+                                                  NULL, 0);
 #endif
 #ifdef CONFIG_MQTT
-                      send_metadata_to_mqtt_queue('core', 'astm', (const char *)&duration_ms,
-                                                  sizeof(duration_ms), NULL, 0);
+                      send_metadata_to_mqtt_queue(METADATA_FOURCC('c', 'o', 'r', 'e'),
+                                                  METADATA_FOURCC('a', 's', 't', 'm'),
+                                                  (const char *)&duration_ms, sizeof(duration_ms),
+                                                  NULL, 0);
 #endif
                     }
 
@@ -398,7 +365,9 @@ void metadata_hub_handle_command_plist(rtsp_conn_info *conn, const plist_t comma
                       metadata_store.npi.elapsedTimeOnReceiptOfNowPlayingInfo.valid = 1;
                     }
 #ifdef CONFIG_METADATA_PIPE
-                    send_metadata_to_pipe_queue('ssnc', 'mden', NULL, 0, NULL, 0);
+                    send_metadata_to_pipe_queue(METADATA_FOURCC('s', 's', 'n', 'c'),
+                                                METADATA_FOURCC('m', 'd', 'e', 'n'), NULL, 0, NULL,
+                                                0);
 #endif
                   }
 

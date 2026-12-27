@@ -41,6 +41,7 @@
 #include <fcntl.h>
 #include <inttypes.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -76,9 +77,7 @@ metadata_package metadata_hub_queue_items[metadata_hub_queue_size];
 pthread_t metadata_hub_thread;
 
 struct metadata_bundle metadata_store;
-metadata_watcher metadata_watchers[number_of_watchers];
-
-int metadata_hub_initialised = 0;
+metadata_watcher metadata_watchers[METADATA_HUB_WATCHER_SLOTS];
 
 pthread_rwlock_t metadata_hub_re_lock = PTHREAD_RWLOCK_INITIALIZER;
 
@@ -173,15 +172,23 @@ void metadata_hub_init(void)
   // zero is inappropriate for an initial airplay volume, as it means 0 dB, i.e. full volume!
   // so we'll use the present config.airplay_volume until we know better...
   metadata_store.airplay_volume = config.airplay_volume;
-  metadata_hub_initialised = 1;
 }
 
 void metadata_hub_stop(void) {}
 
 void add_metadata_watcher(metadata_watcher fn)
 {
+  if (fn == NULL)
+    return;
+
   int i;
-  for (i = 0; i < number_of_watchers; i++)
+  for (i = 0; i < METADATA_HUB_WATCHER_SLOTS; i++)
+  {
+    if (metadata_watchers[i] == fn)
+      return;
+  }
+
+  for (i = 0; i < METADATA_HUB_WATCHER_SLOTS; i++)
   {
     if (metadata_watchers[i] == NULL)
     {
@@ -195,7 +202,7 @@ void add_metadata_watcher(metadata_watcher fn)
 void run_metadata_watchers(void)
 {
   int i;
-  for (i = 0; i < number_of_watchers; i++)
+  for (i = 0; i < METADATA_HUB_WATCHER_SLOTS; i++)
   {
     if (metadata_watchers[i])
     {
@@ -210,8 +217,6 @@ void metadata_hub_unlock_hub_mutex_cleanup(__attribute__((unused)) void *arg)
   metadata_hub_modify_epilog(0);
 }
 
-char *last_metadata_hub_modify_prolog_file = NULL;
-int last_metadata_hub_modify_prolog_line;
 int metadata_hub_re_lock_access_is_delayed;
 
 void _metadata_hub_modify_prolog(const char *filename, const int linenumber)
@@ -220,12 +225,8 @@ void _metadata_hub_modify_prolog(const char *filename, const int linenumber)
   // debug(1, "locking metadata hub for writing");
   if (pthread_rwlock_trywrlock(&metadata_hub_re_lock) != 0)
   {
-    if (last_metadata_hub_modify_prolog_file)
-      debug(3, "Metadata_hub write lock at \"%s:%d\" is already taken at \"%s:%d\" -- must wait.",
-            filename, linenumber, last_metadata_hub_modify_prolog_file,
-            last_metadata_hub_modify_prolog_line);
-    else
-      debug(3, "Metadata_hub write lock is already taken by unknown -- must wait.");
+    debug(3, "Metadata_hub write lock at \"%s:%d\" is already taken -- must wait.", filename,
+          linenumber);
     metadata_hub_re_lock_access_is_delayed = 1;
     pthread_rwlock_wrlock(&metadata_hub_re_lock);
     debug(3, "Okay -- acquired the metadata_hub write lock at \"%s:%d\".", filename, linenumber);
@@ -233,12 +234,6 @@ void _metadata_hub_modify_prolog(const char *filename, const int linenumber)
   else
   {
     metadata_hub_re_lock_access_is_delayed = 0;
-    if (last_metadata_hub_modify_prolog_file)
-    {
-      free(last_metadata_hub_modify_prolog_file);
-    }
-    last_metadata_hub_modify_prolog_file = strdup(filename);
-    last_metadata_hub_modify_prolog_line = linenumber;
     // debug(3, "Metadata_hub write lock acquired.");
   }
 }
@@ -257,19 +252,7 @@ void _metadata_hub_modify_epilog(int modified, const char *filename, const int l
 
   if (metadata_hub_re_lock_access_is_delayed)
   {
-    if (last_metadata_hub_modify_prolog_file)
-    {
-      debug(1, "Metadata_hub write lock taken at \"%s:%d\" is freed at \"%s:%d\".",
-            last_metadata_hub_modify_prolog_file, last_metadata_hub_modify_prolog_line, filename,
-            linenumber);
-      free(last_metadata_hub_modify_prolog_file);
-      last_metadata_hub_modify_prolog_file = NULL;
-    }
-    else
-    {
-      debug(1, "Metadata_hub write lock taken at an unknown place is freed at \"%s:%d\".", filename,
-            linenumber);
-    }
+    debug(1, "Metadata_hub delayed write lock is freed at \"%s:%d\".", filename, linenumber);
   }
   pthread_rwlock_unlock(&metadata_hub_re_lock);
   metadata_hub_re_lock_access_is_delayed = 0;
@@ -504,7 +487,7 @@ metadata_npi_bundle new_npi;
 char *temporary_cover_art_pathname = NULL;
 uint64_record_t temporary_item_id;
 
-void metadata_hub_process_metadata(uint32_t type, uint32_t code, char *data, uint32_t length)
+void metadata_hub_process_metadata(uint32_t type, uint32_t code, const char *data, uint32_t length)
 {
   // metadata coming in from the audio source or from Shairport Sync itself passes through here
   // this has more information about tags, which might be relevant:
@@ -566,9 +549,9 @@ void metadata_hub_process_metadata(uint32_t type, uint32_t code, char *data, uin
         break;
       }
       // get the 64-bit number as a uint64_t by reading two uint32_t s and combining them
-      uint64_t vl = ntohl(*(uint32_t *)data);                      // get the high order 32 bits
+      uint64_t vl = ntohl(*(const uint32_t *)data);                      // get the high order 32 bits
       vl = vl << 32;                                               // shift them into the correct location
-      uint64_t ul = ntohl(*(uint32_t *)(data + sizeof(uint32_t))); // and the low order 32 bits
+      uint64_t ul = ntohl(*(const uint32_t *)(data + sizeof(uint32_t))); // and the low order 32 bits
       vl = vl + ul;
       debug(4, "MH Item ID seen: \"%" PRIx64 "\" of length %u.", vl, length);
       metadata_packet_item_changed |=
@@ -583,7 +566,7 @@ void metadata_hub_process_metadata(uint32_t type, uint32_t code, char *data, uin
         debug(1, "MH Song Time item too short: length %u.", length);
         break;
       }
-      uint32_t ui = ntohl(*(uint32_t *)data);
+      uint32_t ui = ntohl(*(const uint32_t *)data);
       debug(3, "MH Song Time seen: \"%u\" milliseconds, of length %u.", ui, length);
       metadata_packet_item_changed |= update_uint64_record(
           &metadata_store.npi.songtime_in_microseconds, ui * 1000); // microseconds
@@ -639,7 +622,7 @@ void metadata_hub_process_metadata(uint32_t type, uint32_t code, char *data, uin
         debug(1, "MH Track Number item too short: length %u.", length);
         break;
       }
-      uint16_t ui = ntohs(*(uint16_t *)data);
+      uint16_t ui = ntohs(*(const uint16_t *)data);
       debug(3, "MH Track Number seen: \"%u\" of length %u.", ui, length);
       metadata_packet_item_changed |= update_uint64_record(&metadata_store.npi.track_number, ui);
       update_uint64_record(&new_npi.track_number, ui);
@@ -981,7 +964,7 @@ void metadata_hub_thread_cleanup_function(__attribute__((unused)) void *arg)
   metadata_hub_close();
 }
 
-static int metadata_hub_queue_initialised;
+static atomic_int metadata_hub_queue_initialised;
 
 void *metadata_hub_thread_function(__attribute__((unused)) void *ignore)
 {
@@ -1014,14 +997,20 @@ void *metadata_hub_thread_function(__attribute__((unused)) void *ignore)
 
 void metadata_hub_queue_init(void)
 {
+  if (atomic_load_explicit(&metadata_hub_queue_initialised, memory_order_acquire))
+    return;
+
   // create a pc_queue for the metadata hub
   pc_queue_init(&metadata_hub_queue, (char *)&metadata_hub_queue_items, sizeof(metadata_package),
                 metadata_hub_queue_size, "hub");
-  metadata_hub_queue_initialised = 1;
   if (named_pthread_create(&metadata_hub_thread, NULL, metadata_hub_thread_function, NULL,
                            "metadata hub") != 0) {
     debug(1, "Failed to create metadata hub thread!");
+    metadata_queue_delete(&metadata_hub_queue);
+    atomic_store_explicit(&metadata_hub_queue_initialised, 0, memory_order_release);
+    return;
   }
+  atomic_store_explicit(&metadata_hub_queue_initialised, 1, memory_order_release);
 }
 
 void metadata_hub_queue_stop(void)
@@ -1033,10 +1022,10 @@ void metadata_hub_queue_stop(void)
     pthread_join(metadata_hub_thread, NULL);
     metadata_hub_thread = 0;
   }
-  if (metadata_hub_queue_initialised)
+  if (atomic_load_explicit(&metadata_hub_queue_initialised, memory_order_acquire))
   {
     metadata_queue_delete(&metadata_hub_queue);
-    metadata_hub_queue_initialised = 0;
+    atomic_store_explicit(&metadata_hub_queue_initialised, 0, memory_order_release);
   }
   // debug(2, "metadata stop hub done.");
 }
@@ -1044,6 +1033,8 @@ void metadata_hub_queue_stop(void)
 int send_metadata_to_hub_queue(const uint32_t type, const uint32_t code, const char *data,
                                const uint32_t length, rtsp_message *carrier, int block)
 {
+  if (!atomic_load_explicit(&metadata_hub_queue_initialised, memory_order_acquire))
+    return ENODEV;
   return send_metadata_to_queue(&metadata_hub_queue, type, code, data, length, carrier, block);
 }
 

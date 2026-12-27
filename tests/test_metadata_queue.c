@@ -243,6 +243,7 @@ static void initialise_queue(void) {
                  metadata_queue_size, "test");
   metadata_pipe_queue_initialised = 1;
   atomic_store(&metadata_pipe_worker_available, 1);
+  atomic_store_explicit(&metadata_running, 1, memory_order_release);
 }
 static void absent_reader_and_disabled_metadata(void) {
   initialise_queue();
@@ -254,10 +255,14 @@ static void absent_reader_and_disabled_metadata(void) {
   assert(!queue_count() && !outstanding());
   config.metadata_enabled = 0;
   assert(!send_ssnc_metadata(METADATA_FOURCC('a', 'r', 's', 't'), "0/0/0", 5, 0));
+  pc_queue_get_item(&metadata_queue, &package);
+  metadata_process(package.type, package.code, package.data, package.length);
+  metadata_pack_cleanup_function(&package);
   assert(!queue_count() && !outstanding());
   config.metadata_enabled = 1;
   pc_queue_delete(&metadata_queue);
   metadata_pipe_queue_initialised = 0;
+  atomic_store_explicit(&metadata_running, 0, memory_order_release);
 }
 static void drain_until_empty(int reader) {
   uint64_t deadline = now_ns() + 5000000000;
@@ -312,6 +317,7 @@ static void stalled_reader_saturation_and_recovery(void) {
   assert(!close(pipes[0])); // worker cleanup closes its write descriptor
   pc_queue_delete(&metadata_queue);
   metadata_pipe_queue_initialised = 0;
+  atomic_store_explicit(&metadata_running, 0, memory_order_release);
   assert(!outstanding());
 }
 
@@ -469,8 +475,14 @@ static void producer_cancellation_preserves_ownership(void) {
 
 static void null_queue_errors(void) {
   int value = 1;
+  pc_queue queue;
+  int storage = 0;
   assert(pc_queue_add_item(NULL, &value, 0) == EINVAL);
   assert(pc_queue_get_item(NULL, &value) == EINVAL);
+  pc_queue_init(&queue, (char *)&storage, sizeof(storage), 1, "null-arg-test");
+  assert(pc_queue_add_item(&queue, NULL, 0) == EINVAL);
+  assert(pc_queue_get_item(&queue, NULL) == EINVAL);
+  pc_queue_delete(&queue);
   assert(value == 1);
 }
 
@@ -498,6 +510,46 @@ static void initialization_failure_is_fatal(void) {
   }
 }
 
+static void invalid_initialization_arguments_are_fatal(void) {
+  for (int failure = 0; failure <= 4; failure++) {
+    pid_t child = fork();
+    assert(child >= 0);
+    if (child == 0) {
+      pc_queue queue;
+      int storage;
+      cond_init_calls = 0;
+      fail_mutex_init = 0;
+      fail_cond_init_at = 0;
+      fail_strdup = 0;
+      mutex_destroys = cond_destroys = 0;
+      expected_mutex_destroys = 0;
+      expected_cond_destroys = 0;
+      fatal_exit_mode = 1;
+      switch (failure) {
+      case 0:
+        pc_queue_init(NULL, (char *)&storage, sizeof(storage), 1, "invalid-queue");
+        break;
+      case 1:
+        pc_queue_init(&queue, NULL, sizeof(storage), 1, "invalid-items");
+        break;
+      case 2:
+        pc_queue_init(&queue, (char *)&storage, 0, 1, "invalid-item-size");
+        break;
+      case 3:
+        pc_queue_init(&queue, (char *)&storage, sizeof(storage), 0, "invalid-capacity");
+        break;
+      case 4:
+        pc_queue_init(&queue, (char *)&storage, (size_t)-1, 2, "invalid-overflow");
+        break;
+      }
+      _exit(0);
+    }
+    int status;
+    assert(waitpid(child, &status, 0) == child);
+    assert(WIFEXITED(status) && WEXITSTATUS(status) == 91);
+  }
+}
+
 static void worker_exits_on_wait_error(void) {
   initialise_queue();
   fail_cond_wait = 1;
@@ -508,6 +560,7 @@ static void worker_exits_on_wait_error(void) {
   fail_cond_wait = 0;
   metadata_queue_delete(&metadata_queue);
   metadata_pipe_queue_initialised = 0;
+  atomic_store_explicit(&metadata_running, 0, memory_order_release);
 }
 
 static void stopping_with_pending_packages(void) {
@@ -533,6 +586,7 @@ static void stopping_with_pending_packages(void) {
   assert(queue_count() == 2 && carrier.referenceCount == 2);
   metadata_pipe_queue_stop();
   assert(outstanding() == 0 && carrier.referenceCount == 1);
+  atomic_store_explicit(&metadata_running, 0, memory_order_release);
   assert(!close(pipes[0]));
 }
 
@@ -594,6 +648,25 @@ static void pipe_startup_failures(void) {
   config.metadata_pipename = "test";
 }
 
+static void pipe_stop_without_worker_thread_cleans_queue(void) {
+  int pipes[2];
+  assert(!pipe(pipes));
+  fd = pipes[1];
+  initialise_queue();
+  metadata_thread = 0;
+  assert(atomic_load_explicit(&metadata_pipe_queue_initialised, memory_order_acquire) == 1);
+  assert(atomic_load(&metadata_pipe_worker_available) == 1);
+
+  metadata_pipe_queue_stop();
+
+  assert(atomic_load_explicit(&metadata_pipe_queue_initialised, memory_order_acquire) == 0);
+  assert(atomic_load(&metadata_pipe_worker_available) == 0);
+  assert(metadata_queue.capacity == 0);
+  assert(fd == -1);
+  assert(send_metadata_to_pipe_queue(1, 2, "x", 1, NULL, 1) == ENODEV);
+  assert(!close(pipes[0]));
+}
+
 static void pipe_framing_and_write_recovery(void) {
   int pipes[2];
   char output[512], expected[512], payload[58];
@@ -649,6 +722,10 @@ static void test_initialization_failure_is_fatal(__attribute__((unused)) void **
   initialization_failure_is_fatal();
 }
 
+static void test_invalid_initialization_arguments_are_fatal(__attribute__((unused)) void **state) {
+  invalid_initialization_arguments_are_fatal();
+}
+
 static void test_null_queue_errors(__attribute__((unused)) void **state) { null_queue_errors(); }
 
 static void test_fifo_wraparound_and_contention(__attribute__((unused)) void **state) {
@@ -687,6 +764,10 @@ static void test_pipe_startup_failures(__attribute__((unused)) void **state) {
   pipe_startup_failures();
 }
 
+static void test_pipe_stop_without_worker_thread_cleans_queue(__attribute__((unused)) void **state) {
+  pipe_stop_without_worker_thread_cleans_queue();
+}
+
 static void test_pipe_framing_and_write_recovery(__attribute__((unused)) void **state) {
   pipe_framing_and_write_recovery();
 }
@@ -694,6 +775,7 @@ static void test_pipe_framing_and_write_recovery(__attribute__((unused)) void **
 int main(void) {
   const struct CMUnitTest tests[] = {
       cmocka_unit_test(test_initialization_failure_is_fatal),
+      cmocka_unit_test(test_invalid_initialization_arguments_are_fatal),
       cmocka_unit_test(test_null_queue_errors),
       cmocka_unit_test(test_fifo_wraparound_and_contention),
       cmocka_unit_test(test_wait_error_and_cancellation),
@@ -704,6 +786,7 @@ int main(void) {
       cmocka_unit_test(test_stalled_reader_saturation_and_recovery),
       cmocka_unit_test(test_stopping_with_pending_packages),
       cmocka_unit_test(test_pipe_startup_failures),
+      cmocka_unit_test(test_pipe_stop_without_worker_thread_cleans_queue),
       cmocka_unit_test(test_pipe_framing_and_write_recovery),
   };
 

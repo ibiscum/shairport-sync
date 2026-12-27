@@ -2,12 +2,9 @@
 
 ## Unreleased
 
-### Release
-- Friendly-fork release version set to `5.8.2-ibiscum.1` (SemVer pre-release suffix style).
+## [5.8.2-ibiscum.2] 2026-12-27
 
-### 2026-12-27
-
-#### Fixed
+### Fixed
 - `audio_pipe.c`
   - Switched runtime FIFO writes to non-blocking mode and changed full-pipe handling to return promptly with `-EAGAIN` instead of looping, preventing playback thread stalls when downstream readers (for example Snapcast) are congested.
 - `rtsp.c`
@@ -23,24 +20,92 @@
 - `metadata/core.c`
   - Hardened `send_metadata_to_queue(...)` to reject a NULL queue with `EINVAL` instead of dereferencing it in the non-carrier data-duplication path.
   - Clarified inline parameter documentation in `send_metadata_to_queue(...)` by replacing a contradictory “length ... or NULL” note for the non-pointer length argument.
+  - Switched `metadata_running` to an atomic flag and used acquire/release loads/stores across init/stop/send paths to avoid races on metadata fanout state checks.
+  - Optimized zero-length non-carrier metadata handling to skip unnecessary payload duplication/allocation while preserving queue ownership semantics (`pack.data == NULL` when `length == 0`).
+  - Simplified `send_metadata(...)` with an early return when metadata fanout is not running and removed redundant conditional-unused suppressors.
+- `metadata/core.h`
+  - Corrected `send_ssnc_metadata(...)` API comment to remove contradictory carrier wording and align ownership semantics with the actual signature and zero-length payload behavior.
+  - Removed redundant direct includes (`common.h`, `<pthread.h>`) and added `<stddef.h>` for `NULL`, keeping the header’s required dependencies explicit while preserving API behavior.
+- `metadata/hub.c`
+  - Hardened hub queue lifecycle: if hub worker thread creation fails, the queue is now deleted immediately and marked uninitialised, and `send_metadata_to_hub_queue(...)` returns `ENODEV` when the queue is unavailable instead of forwarding into an uninitialised/deleted queue state.
+  - Made hub queue initialisation state atomic and switched queue init/stop/send checks to acquire/release atomic loads/stores to avoid races between sender and lifecycle paths.
+  - Made `metadata_hub_queue_init()` idempotent to prevent duplicate queue/thread setup on repeated calls.
+  - Prevented duplicate watcher registration in `add_metadata_watcher(...)`, avoiding repeated callback execution from repeated registrations of the same function.
+  - Removed unused `metadata_hub_initialised` state and eliminated per-update lock-owner `strdup`/`free` tracking in metadata hub write-lock diagnostics, reducing allocator churn in metadata update hot paths while preserving delayed-lock debug visibility.
+  - Updated `metadata_hub_process_metadata(...)` payload argument to `const char *` and aligned internal reads with const-qualified pointer casts for clearer immutability and safer API intent.
+- `metadata/hub.h`
+  - Removed redundant `<pthread.h>` include and aligned `metadata_hub_process_metadata(...)` declaration with const-correct payload semantics.
+  - Renamed generic watcher-slot macro to `METADATA_HUB_WATCHER_SLOTS` and corrected watcher/field comments for clarity and typo fixes.
+- `metadata/multicast.c`
+  - Hardened multicast queue lifecycle by making queue-initialised state atomic, returning `ENODEV` from `send_metadata_to_multicast_queue(...)` when unavailable, making init idempotent, and cleaning up queue state if multicast thread creation fails.
+  - Removed redundant duplicate forward declarations for `metadata_delete_multicast_socket`.
+  - Cached allocated multicast message-buffer length for send-time bounds decisions, avoiding config/runtime mismatch, switched exact-fit payloads to single-packet (non-chunked) sends, and simplified chunk-loop control flow.
+- `metadata/multicast.h`
+  - Replaced the broad `<inttypes.h>` include with `<stdint.h>` to match actual type usage and reduce unnecessary include surface.
+- `metadata/pc_queue.c`
+  - Added explicit fatal argument validation in `pc_queue_init(...)` for NULL queue/storage pointers, zero item-size/capacity, and item-size×capacity overflow, aligning implementation behavior with documented queue-init preconditions.
+  - Added explicit `EINVAL` guards for NULL item pointers in `pc_queue_add_item(...)` / `pc_queue_get_item(...)` and moved condition signaling to occur after queue state commit for cleaner producer/consumer wakeup sequencing.
+- `metadata/pc_queue.h`
+  - Updated API contract comments to document `EINVAL` returns for NULL item/source-destination pointers in queue add/get operations.
+  - Reduced header coupling by replacing `common.h` with direct standard includes for only the required types (`<stddef.h>`, `<stdint.h>`), preserving API behavior while shrinking transitive include surface.
+- `metadata/pipe.c`
+  - Hardened pipe-queue lifecycle by making queue-initialised state atomic and ensuring `metadata_pipe_queue_stop()` tears down queue state even when no worker thread handle is present, preventing stale-available queue states and ENODEV contract violations.
+  - Simplified FIFO-path handling by reusing `config.metadata_pipename` directly in open/init paths, removing unnecessary heap allocation/copy work from metadata hot paths.
+  - Reduced per-message formatting overhead by emitting fixed XML fragments as static literals and using a const payload cursor in base64 chunking.
+  - Ensured `metadata_pipe_queue_stop()` closes any open FIFO descriptor as part of teardown, keeping stop semantics explicit even when the worker thread is absent.
+- `metadata/metadata_hub_handle_command_plist.c`
+  - Fixed merge-policy handling for `updateMRNowPlayingInfo`: when merge mode is requested and no prior `npi_plist` exists, initialise it from incoming params instead of attempting an in-place merge into `NULL`.
+  - Added shared metadata-emission helpers to reduce repeated pipe/MQTT fanout code and switched metadata send calls to explicit `METADATA_FOURCC(...)` constants for consistency and portability.
+  - Hardened string-field extraction paths (`Album`, `Title`, `Genre`, `Artist`) to skip non-string plist values safely instead of dereferencing NULL string outputs.
+- `metadata/metadata_hub_handle_command_plist.h`
+  - Clarified non-AirPlay-2 API contract: the handler is a no-op stub and accepts an opaque pointer so plist headers are not required in no-AP2 builds.
 - `tests/test_audio_bitrate.c`
   - Added regression checks for NULL-safe reset and for suppressing `abrt` reset metadata when `bitrate_stats_interval` is zero or negative.
 - `tests/test_metadata_core.c`
   - Added regression coverage asserting that `send_metadata_to_queue(NULL, ...)` fails with `EINVAL` and leaves carrier reference counts unchanged.
   - Corrected/extended regression coverage to assert that core metadata fanout is gated by `metadata_running` and to explicitly cover both running and not-running dispatch paths.
+  - Added regression coverage for empty-payload metadata (`data == NULL`, `length == 0`) to ensure queueing and cleanup remain valid for delimiter-style messages.
+  - Added regression coverage for `data != NULL` with `length == 0` to ensure pointer input is ignored, queue payload remains NULL, and cleanup remains allocation-free.
+- `tests/test_metadata_core_header_api_contract.c`
+  - Extended header API-contract checks to cover `metadata_pack_cleanup_function`, `metadata_queue_delete`, `metadata_init`, and `metadata_stop` signatures, reducing risk of undetected interface drift.
+- `tests/test_metadata_queue.c`
+  - Fixed queue/pipe regression harness initialization to set/clear `metadata_running` explicitly, preventing `send_ssnc_metadata(...)` enqueue paths from stalling after metadata core fanout-state gating was tightened.
+- `tests/test_metadata_hub.c`
+  - Added regression coverage asserting that `send_metadata_to_hub_queue(...)` rejects an uninitialised hub queue with `ENODEV` and does not forward to `send_metadata_to_queue(...)`.
+  - Added regression coverage that duplicate watcher registrations are ignored and that repeated `metadata_hub_queue_init()` calls are idempotent (single setup + clean single teardown).
+- `tests/test_metadata_hub_header_api_contract.c`
+  - Extended header API-contract checks to cover `add_metadata_watcher`, hub lifecycle/process/reset functions, and `send_metadata_to_hub_queue`, reducing risk of undetected interface drift.
+- `tests/test_metadata_hub_handle_command_plist.c`
+  - Added regression coverage asserting that `updateMRNowPlayingInfo` merge mode initialises `metadata_store.npi.npi_plist` from incoming params when no prior plist exists.
+  - Added regression coverage asserting that non-string album plist values do not crash handling and do not emit malformed core-string metadata.
+- `tests/test_metadata_hub_handle_command_plist_header_self_containment_no_ap2.c`
+  - Added explicit no-AP2 signature contract assertion for `metadata_hub_handle_command_plist(...)` to catch drift between the header declaration and non-AP2 stub expectations.
+- `tests/test_metadata_multicast.c`
+  - Added regression coverage for multicast queue uninitialised-path rejection (`ENODEV`), queue-init failure cleanup, and idempotent init/stop lifecycle behavior.
+  - Added regression coverage that payloads exactly equal to `(sockmsg_len - 8)` are emitted as single unchunked packets.
+- `tests/test_metadata_multicast_header_self_containment.c`, `tests/test_metadata_multicast_header_api_contract.c`
+  - Added missing multicast header self-containment and API-contract compile checks to catch declaration/signature drift early.
+- `tests/test_pc_queue_header_self_containment.c`
+  - Added missing self-containment compile check for `metadata/pc_queue.h`, complementing existing API-contract checks and catching include/standalone-parse regressions.
+- `tests/test_metadata_queue.c`
+  - Added regression coverage asserting that invalid `pc_queue_init(...)` arguments fail fast via the fatal path before lock/condition initialization side effects.
+  - Extended null-argument regression checks to assert `EINVAL` for NULL payload/storage pointers passed to `pc_queue_add_item(...)` and `pc_queue_get_item(...)`.
+  - Added regression coverage for stopping a pipe queue with no worker thread handle, asserting full teardown (`initialised=0`, worker unavailable, queue deleted, and subsequent send returns `ENODEV`).
+  - Extended pipe-stop regression to assert that FIFO descriptors are closed during teardown even when no worker thread handle exists.
 - `tests/test_audio_pipe_regression.c`
   - Added regression coverage asserting that `audio_pipe` exits quickly with `-EAGAIN` when the FIFO is full.
 
-#### Documentation
+### Documentation
 - `docs/Pipe-Audio-Backend-Flow.md`
   - Clarified that non-blocking FIFO handling applies to the Shairport Sync writer side and that
     FIFO congestion is surfaced as `EAGAIN`/`EWOULDBLOCK` while playback state handling continues.
   - Added field findings and operational recommendations for Pipe + Snapcast/Snapserver congestion
     scenarios, including expected AP2/metadata side-effects and mitigation guidance.
 
-### 2026-12-12
+## [5.8.2-ibiscum.1] 2026-12-12
+- Friendly-fork release version set to `` (SemVer pre-release suffix style).
 
-#### Fixed
+### Fixed
 - `mrp/mrp_relay.h`
   - Replaced the reserved include-guard identifier with a non-reserved guard macro (`MRP_RELAY_H`).
 - `player.h`
@@ -61,13 +126,6 @@
 - `mrp/mrp_relay.c`
   - Hardened internal protobuf writer bounds checks to avoid `size_t` overflow in append arithmetic.
   - Detects malformed top-level protobuf envelopes during relay logging and emits an explicit malformed-message debug line.
-
-#### Documentation
-- Added `docs/MRP-Relay-Flow.md` describing relay purpose, stream mapping, source/controller message flow, and safety/error behavior in `mrp/mrp_relay.c`.
-- Updated `docs/README.md` to include the new MRP relay flow note.
-- Added Mermaid diagrams to `docs/MRP-Protobuf-Flow.md` and `docs/MRP-Relay-Flow.md` to visualize protobuf parsing and controller/source relay flow.
-
-### Fixed
 - `ap2_buffered_audio_processor.c`
   - Removed unsynchronized reads of `ap2_play_enabled` by taking the value under `flush_mutex` before play-state transition checks, matching the documented lock contract for that field.
 - `shairport.c`
@@ -260,6 +318,9 @@
   - Added regression coverage for malformed chunk truncation, parse rollback behavior on error, and null-input guard paths.
 
 ### Documentation
+- Added `docs/MRP-Relay-Flow.md` describing relay purpose, stream mapping, source/controller message flow, and safety/error behavior in `mrp/mrp_relay.c`.
+- Updated `docs/README.md` to include the new MRP relay flow note.
+- Added Mermaid diagrams to `docs/MRP-Protobuf-Flow.md` and `docs/MRP-Relay-Flow.md` to visualize protobuf parsing and controller/source relay flow.
 - Added `docs/MRP-Protobuf-Flow.md` describing the purpose, API behavior, safety constraints, and relay call flow of `mrp/mrp_protobuf.c`.
 - Updated `docs/README.md` index to include the new MRP protobuf flow note.
 - Corrected multiple inconsistencies and stale references across flow and setup documentation:

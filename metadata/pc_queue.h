@@ -1,8 +1,9 @@
 
 #pragma once
 
-#include "common.h"
+#include <stddef.h>
 #include <pthread.h>
+#include <stdint.h>
 
 typedef struct {
   pthread_mutex_t pc_queue_lock;
@@ -29,9 +30,9 @@ void pc_queue_init(pc_queue *the_queue, char *items, size_t item_size, uint32_t 
 void pc_queue_delete(pc_queue *the_queue);
 // the_stuff must point to at least item_size readable bytes. Items are copied by value;
 // ownership of referenced data is managed by the caller. Returns 0 on success,
-// EINVAL for a NULL queue, EWOULDBLOCK for a full queue or a busy mutex when
+// EINVAL for a NULL queue or NULL item pointer, EWOULDBLOCK for a full queue or a busy mutex when
 // block is zero, or a pthread error. block only controls mutex acquisition.
 int pc_queue_add_item(pc_queue *the_queue, const void *the_stuff, int block);
 // the_stuff must point to at least item_size writable bytes. Waits for an item
-// and copies it out; returns 0, EINVAL for a NULL queue, or a pthread error.
+// and copies it out; returns 0, EINVAL for a NULL queue/storage pointer, or a pthread error.
 int pc_queue_get_item(pc_queue *the_queue, void *the_stuff);

@@ -32,6 +32,10 @@ static const char *stub_last_data;
 static uint32_t stub_last_length;
 static rtsp_message *stub_last_carrier;
 static int stub_last_block;
+static int fail_thread_create;
+static unsigned named_pthread_create_calls;
+static unsigned pc_queue_init_calls;
+static unsigned metadata_queue_delete_calls;
 
 static int test_socket_calls;
 static int test_shutdown_calls;
@@ -122,6 +126,10 @@ static void reset_state(void) {
   stub_last_length = 0;
   stub_last_carrier = NULL;
   stub_last_block = -1;
+  fail_thread_create = 0;
+  named_pthread_create_calls = 0;
+  pc_queue_init_calls = 0;
+  metadata_queue_delete_calls = 0;
   test_socket_calls = 0;
   test_shutdown_calls = 0;
   test_close_calls = 0;
@@ -136,6 +144,7 @@ static void reset_state(void) {
     free(metadata_sockmsg);
     metadata_sockmsg = NULL;
   }
+  metadata_sockmsg_allocated_len = 0;
   metadata_sock = -1;
   memset(&metadata_sockaddr, 0, sizeof(metadata_sockaddr));
 
@@ -151,6 +160,7 @@ static void test_cleanup_releases_even_when_disabled(__attribute__((unused)) voi
   metadata_sock = 11;
   metadata_sockmsg = malloc(32);
   assert(metadata_sockmsg != NULL);
+  metadata_sockmsg_allocated_len = 32;
 
   config.metadata_enabled = 0;
   metadata_delete_multicast_socket();
@@ -172,6 +182,7 @@ static void test_unchunked_packet_format(__attribute__((unused)) void **state) {
   metadata_sock = 9;
   metadata_sockmsg = malloc(config.metadata_sockmsglength);
   assert(metadata_sockmsg != NULL);
+  metadata_sockmsg_allocated_len = config.metadata_sockmsglength;
 
   metadata_multicast_process(type, code, (char *)payload, (uint32_t)strlen(payload));
 
@@ -195,6 +206,7 @@ static void test_chunked_packet_format(__attribute__((unused)) void **state) {
   metadata_sock = 10;
   metadata_sockmsg = malloc(config.metadata_sockmsglength);
   assert(metadata_sockmsg != NULL);
+  metadata_sockmsg_allocated_len = config.metadata_sockmsglength;
 
   metadata_multicast_process(type, code, (char *)payload, (uint32_t)strlen(payload));
 
@@ -228,16 +240,42 @@ static void test_invalid_sockmsglength_skips_send(__attribute__((unused)) void *
   metadata_sock = 12;
   metadata_sockmsg = malloc(24);
   assert(metadata_sockmsg != NULL);
+  metadata_sockmsg_allocated_len = 24;
 
   metadata_multicast_process(METADATA_FOURCC('s', 's', 'n', 'c'),
                              METADATA_FOURCC('a', 'r', 's', 't'), "x", 1);
   assert(test_sendto_calls == 0);
 }
 
+static void test_boundary_payload_uses_single_packet(__attribute__((unused)) void **state) {
+  const char payload[] = "ABCDEFGHIJKLMNOPQRSTUVWX"; // 24 bytes
+  uint32_t type = METADATA_FOURCC('s', 's', 'n', 'c');
+  uint32_t code = METADATA_FOURCC('a', 'r', 's', 't');
+  uint32_t v;
+
+  reset_state();
+  config.metadata_sockmsglength = 32;
+  metadata_sock = 13;
+  metadata_sockmsg = malloc(config.metadata_sockmsglength);
+  assert(metadata_sockmsg != NULL);
+  metadata_sockmsg_allocated_len = config.metadata_sockmsglength;
+
+  metadata_multicast_process(type, code, (char *)payload, (uint32_t)strlen(payload));
+
+  assert(test_sendto_calls == 1);
+  assert(test_packets[0].len == strlen(payload) + 8);
+  memcpy(&v, test_packets[0].data, 4);
+  assert(v == htonl(type));
+  memcpy(&v, test_packets[0].data + 4, 4);
+  assert(v == htonl(code));
+  assert(memcmp(test_packets[0].data + 8, payload, strlen(payload)) == 0);
+}
+
 static void test_send_metadata_to_multicast_queue_forwards(__attribute__((unused)) void **state) {
   rtsp_message carrier = {0};
 
   reset_state();
+  atomic_store_explicit(&metadata_multicast_queue_initialised, 1, memory_order_release);
   stub_send_metadata_to_queue_rc = EWOULDBLOCK;
   assert(send_metadata_to_multicast_queue(METADATA_FOURCC('s', 's', 'n', 'c'),
                                           METADATA_FOURCC('a', 'r', 's', 't'), "x", 1, &carrier,
@@ -252,13 +290,51 @@ static void test_send_metadata_to_multicast_queue_forwards(__attribute__((unused
   assert(stub_last_block == 1);
 }
 
+static void
+test_send_metadata_to_multicast_queue_rejects_uninitialised(__attribute__((unused)) void **state) {
+  rtsp_message carrier = {0};
+
+  reset_state();
+  atomic_store_explicit(&metadata_multicast_queue_initialised, 0, memory_order_release);
+  assert(send_metadata_to_multicast_queue(METADATA_FOURCC('s', 's', 'n', 'c'),
+                                          METADATA_FOURCC('a', 'r', 's', 't'), "x", 1, &carrier,
+                                          1) == ENODEV);
+  assert(stub_send_metadata_to_queue_calls == 0);
+}
+
+static void test_multicast_queue_init_failure_cleans_up(__attribute__((unused)) void **state) {
+  reset_state();
+  fail_thread_create = 1;
+  metadata_multicast_queue_init();
+  assert(named_pthread_create_calls == 1);
+  assert(pc_queue_init_calls == 1);
+  assert(metadata_queue_delete_calls == 1);
+  assert(atomic_load_explicit(&metadata_multicast_queue_initialised, memory_order_acquire) == 0);
+}
+
+static void test_multicast_queue_init_is_idempotent(__attribute__((unused)) void **state) {
+  reset_state();
+  metadata_multicast_queue_init();
+  metadata_multicast_queue_init();
+  assert(named_pthread_create_calls == 1);
+  assert(pc_queue_init_calls == 1);
+  assert(atomic_load_explicit(&metadata_multicast_queue_initialised, memory_order_acquire) == 1);
+  metadata_multicast_queue_stop();
+  assert(metadata_queue_delete_calls == 1);
+  assert(atomic_load_explicit(&metadata_multicast_queue_initialised, memory_order_acquire) == 0);
+}
+
 int main(void) {
   const struct CMUnitTest tests[] = {
       cmocka_unit_test(test_cleanup_releases_even_when_disabled),
       cmocka_unit_test(test_unchunked_packet_format),
       cmocka_unit_test(test_chunked_packet_format),
       cmocka_unit_test(test_invalid_sockmsglength_skips_send),
+      cmocka_unit_test(test_boundary_payload_uses_single_packet),
       cmocka_unit_test(test_send_metadata_to_multicast_queue_forwards),
+      cmocka_unit_test(test_send_metadata_to_multicast_queue_rejects_uninitialised),
+      cmocka_unit_test(test_multicast_queue_init_failure_cleans_up),
+      cmocka_unit_test(test_multicast_queue_init_is_idempotent),
   };
 
   return cmocka_run_group_tests(tests, NULL, NULL);
@@ -279,20 +355,25 @@ int send_metadata_to_queue(pc_queue *queue, const uint32_t type, const uint32_t 
 }
 
 void metadata_pack_cleanup_function(__attribute__((unused)) void *arg) {}
-void metadata_queue_delete(__attribute__((unused)) pc_queue *queue) {}
+void metadata_queue_delete(__attribute__((unused)) pc_queue *queue) { metadata_queue_delete_calls++; }
 
 int named_pthread_create(__attribute__((unused)) pthread_t *restrict thread,
                          __attribute__((unused)) const pthread_attr_t *restrict attr,
                          __attribute__((unused)) void *(*start_routine)(void *),
                          __attribute__((unused)) void *restrict arg,
                          __attribute__((unused)) const char *format, ...) {
+  named_pthread_create_calls++;
+  if (fail_thread_create)
+    return EAGAIN;
   return 0;
 }
 
 void pc_queue_init(__attribute__((unused)) pc_queue *the_queue, __attribute__((unused)) char *items,
                    __attribute__((unused)) size_t item_size,
                    __attribute__((unused)) uint32_t number_of_items,
-                   __attribute__((unused)) const char *name) {}
+                   __attribute__((unused)) const char *name) {
+  pc_queue_init_calls++;
+}
 
 void pc_queue_delete(__attribute__((unused)) pc_queue *the_queue) {}
 
