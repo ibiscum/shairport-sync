@@ -158,7 +158,11 @@ static void test_non_string_album_does_not_emit_or_crash(__attribute__((unused))
   metadata_hub_handle_command_plist(&conn, command);
 
   assert_null(metadata_store.npi.album_name);
+#ifdef CONFIG_METADATA_PIPE
   assert_int_equal(pipe_send_calls, 2); /* mdst + mden only */
+#else
+  assert_int_equal(pipe_send_calls, 0);
+#endif
   assert_int_equal(mqtt_send_calls, 0);
 
   plist_free(command);

@@ -34,6 +34,7 @@
 #include <errno.h>
 #include <inttypes.h>
 #include <stdlib.h>
+#include <time.h>
 #include <sys/types.h>
 
 
@@ -52,10 +53,25 @@ enum am_state state;
 enum ps_state { ps_inactive, ps_active } player_state;
 
 int activity_monitor_running = 0;
+static int activity_monitor_cond_uses_monotonic = 0;
 
 pthread_t activity_monitor_thread;
 pthread_mutex_t activity_monitor_mutex;
 pthread_cond_t activity_monitor_cv;
+
+static struct timespec ns_to_timespec(uint64_t ns) {
+  struct timespec ts;
+  ts.tv_sec = (time_t)(ns / 1000000000ULL);
+  ts.tv_nsec = (long)(ns % 1000000000ULL);
+  return ts;
+}
+
+static uint64_t get_monotonic_now_in_ns(void) {
+  struct timespec tn;
+  if (clock_gettime(CLOCK_MONOTONIC, &tn) != 0)
+    return get_realtime_in_ns();
+  return ((uint64_t)tn.tv_sec * 1000000000ULL) + (uint64_t)tn.tv_nsec;
+}
 
 void going_active(int block) {
   // debug(1, "activity_monitor: state transitioning to \"active\" with%s blocking", block ? "" :
@@ -117,22 +133,24 @@ void activity_monitor_signify_activity(int active) {
   // So, if the active end procedure is on a timer, it will be executed when the
   // timeout occurs and the "blocking" status is ignored.
 
+  int do_going_active = 0;
+  int do_going_inactive = 0;
+
   if ((state == am_inactive) && (player_state == ps_active)) {
     state = am_active;
-    pthread_mutex_unlock(&activity_monitor_mutex);
-    going_active(config.cmd_blocking);
+    do_going_active = 1;
   } else if ((state == am_active) && (player_state == ps_inactive) &&
              (config.active_state_timeout == 0.0)) {
     state = am_inactive;
-    pthread_mutex_unlock(&activity_monitor_mutex);
-    going_inactive(config.cmd_blocking);
-  } else {
-    pthread_mutex_unlock(&activity_monitor_mutex);
+    do_going_inactive = 1;
   }
-  // lock the mutex again to send a signal
-  pthread_mutex_lock_and_cleanup_push(&activity_monitor_mutex);
   pthread_cond_signal(&activity_monitor_cv);
-  pthread_cleanup_pop(1); // release the mutex
+  pthread_mutex_unlock(&activity_monitor_mutex);
+
+  if (do_going_active)
+    going_active(config.cmd_blocking);
+  else if (do_going_inactive)
+    going_inactive(config.cmd_blocking);
 }
 
 void activity_thread_cleanup_handler(__attribute__((unused)) void *arg) {
@@ -147,8 +165,6 @@ void *activity_monitor_thread_code(void *arg) {
 
   int rc;
   int terminate = 0;
-  uint64_t sec;
-  uint64_t nsec;
   struct timespec time_for_wait;
 
   state = am_inactive;
@@ -192,18 +208,13 @@ void *activity_monitor_thread_code(void *arg) {
         uint64_t time_to_wait_for_wakeup_ns = (uint64_t)(config.active_state_timeout * 1000000000);
 
 #ifdef COMPILE_FOR_LINUX_AND_FREEBSD_AND_CYGWIN_AND_OPENBSD
-        uint64_t time_of_wakeup_ns = get_realtime_in_ns() + time_to_wait_for_wakeup_ns;
-        sec = time_of_wakeup_ns / 1000000000;
-        nsec = time_of_wakeup_ns % 1000000000;
-        time_for_wait.tv_sec = sec;
-        time_for_wait.tv_nsec = nsec;
+        uint64_t wakeup_base_time_ns =
+            activity_monitor_cond_uses_monotonic ? get_monotonic_now_in_ns() : get_realtime_in_ns();
+        time_for_wait = ns_to_timespec(wakeup_base_time_ns + time_to_wait_for_wakeup_ns);
 #endif
 
 #ifdef COMPILE_FOR_OSX
-        sec = time_to_wait_for_wakeup_ns / 1000000000;
-        nsec = time_to_wait_for_wakeup_ns % 1000000000;
-        time_for_wait.tv_sec = sec;
-        time_for_wait.tv_nsec = nsec;
+        time_for_wait = ns_to_timespec(time_to_wait_for_wakeup_ns);
 #endif
       }
       break;
@@ -267,7 +278,36 @@ void activity_monitor_start(void) {
   if (rc)
     die("activity_monitor: error %d initialising activity_monitor_mutex.", rc);
 
+  activity_monitor_cond_uses_monotonic = 0;
+
+#ifdef COMPILE_FOR_LINUX_AND_FREEBSD_AND_CYGWIN_AND_OPENBSD
+#if defined(CLOCK_MONOTONIC)
+  pthread_condattr_t cond_attr;
+  int cond_attr_initialised = 0;
+  rc = pthread_condattr_init(&cond_attr);
+  if (rc != 0) {
+    pthread_mutex_destroy(&activity_monitor_mutex);
+    die("activity_monitor: error %d initialising activity_monitor_cv attributes.", rc);
+  }
+  cond_attr_initialised = 1;
+
+  int setclock_rc = pthread_condattr_setclock(&cond_attr, CLOCK_MONOTONIC);
+  if (setclock_rc == 0) {
+    activity_monitor_cond_uses_monotonic = 1;
+    rc = pthread_cond_init(&activity_monitor_cv, &cond_attr);
+  } else {
+    rc = pthread_cond_init(&activity_monitor_cv, NULL);
+  }
+
+  if (cond_attr_initialised)
+    pthread_condattr_destroy(&cond_attr);
+#else
   rc = pthread_cond_init(&activity_monitor_cv, NULL);
+#endif
+#else
+  rc = pthread_cond_init(&activity_monitor_cv, NULL);
+#endif
+
   if (rc) {
     pthread_mutex_destroy(&activity_monitor_mutex);
     die("activity_monitor: error %d initialising activity_monitor_cv.", rc);
@@ -280,26 +320,31 @@ void activity_monitor_start(void) {
     pthread_mutex_destroy(&activity_monitor_mutex);
     die("activity_monitor: error %d creating activity_monitor thread.", rc);
   }
+  pthread_mutex_lock(&activity_monitor_mutex);
   activity_monitor_running = 1;
+  pthread_mutex_unlock(&activity_monitor_mutex);
 }
 
 void activity_monitor_stop(void) {
-  if (activity_monitor_running) {
-    activity_monitor_running = 0;
-    pthread_mutex_lock(&activity_monitor_mutex);
-    enum am_state state_at_stop = state;
-    enum ps_state player_state_at_stop = player_state;
-    debug(2, "activity_monitor_stop begin. state: %d, player_state: %d.", state_at_stop,
-          player_state_at_stop);
-    if ((state_at_stop == am_active) || (state_at_stop == am_timing_out))
-      state = am_inactive;
+  pthread_mutex_lock(&activity_monitor_mutex);
+  if (!activity_monitor_running) {
     pthread_mutex_unlock(&activity_monitor_mutex);
-
-    if ((state_at_stop == am_active) || (state_at_stop == am_timing_out))
-      going_inactive(config.cmd_blocking);
-
-    pthread_cancel(activity_monitor_thread);
-    pthread_join(activity_monitor_thread, NULL);
-    debug(2, "activity_monitor_stop complete");
+    return;
   }
+
+  activity_monitor_running = 0;
+  enum am_state state_at_stop = state;
+  enum ps_state player_state_at_stop = player_state;
+  debug(2, "activity_monitor_stop begin. state: %d, player_state: %d.", state_at_stop,
+        player_state_at_stop);
+  if ((state_at_stop == am_active) || (state_at_stop == am_timing_out))
+    state = am_inactive;
+  pthread_mutex_unlock(&activity_monitor_mutex);
+
+  if ((state_at_stop == am_active) || (state_at_stop == am_timing_out))
+    going_inactive(config.cmd_blocking);
+
+  pthread_cancel(activity_monitor_thread);
+  pthread_join(activity_monitor_thread, NULL);
+  debug(2, "activity_monitor_stop complete");
 }

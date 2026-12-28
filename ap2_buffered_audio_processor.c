@@ -229,6 +229,8 @@ void *rtp_buffered_audio_processor(void *arg) {
   reset_buffer(conn); // in case there is any garbage in the player
 
   do {
+    const double decoded_buffer_play_threshold = config.audio_decoded_buffer_desired_length + 0.1;
+    const double decoded_buffer_early_threshold = config.audio_decoded_buffer_desired_length + 0.2;
     int current_play_enabled = 0;
     pthread_mutex_lock_and_cleanup_push(&conn->flush_mutex);
     current_play_enabled = conn->ap2_play_enabled;
@@ -338,7 +340,9 @@ void *rtp_buffered_audio_processor(void *arg) {
             }
           }
 
-          if ((ssrc_is_recognised(payload_ssrc) != 0) && (payload_ssrc != SSRC_NONE)) {
+          int payload_ssrc_recognised =
+              (payload_ssrc != SSRC_NONE) && (ssrc_is_recognised(payload_ssrc) != 0);
+          if (payload_ssrc_recognised) {
             new_audio_block_needed = 0; // a valid block has been read.
             // if necessary, set the input rate...
             if (conn->input_rate == 0) {
@@ -355,8 +359,8 @@ void *rtp_buffered_audio_processor(void *arg) {
                       "number %u. The previous sequence number was %u",
                       seq_no, t_expected_seqno, previous_seqno);
               }
-              uint32_t t_expected_timestamp =
-                  previous_timestamp + get_ssrc_block_length(previous_ssrc);
+              size_t previous_block_length = get_ssrc_block_length(previous_ssrc);
+              uint32_t t_expected_timestamp = previous_timestamp + previous_block_length;
               int32_t diff = timestamp - t_expected_timestamp;
               if (diff != 0) {
                 debug(2, "reading block %u, the timestamp %u differs from expected_timestamp %u.",
@@ -582,8 +586,9 @@ void *rtp_buffered_audio_processor(void *arg) {
         if (have_valid_time != 0) {
           // calculate the lead time to make sure it's not too early...
           int64_t lead_time = buffer_should_be_time - get_absolute_time_in_ns();
+          double lead_time_s = lead_time * 1.0E-9;
           if ((play_enabled != 0) &&
-              (lead_time * 1E-9 < (config.audio_decoded_buffer_desired_length + 0.1))) {
+              (lead_time_s < decoded_buffer_play_threshold)) {
             //            && (audio_decoded_buffer_below_desired_length != 0)
             very_early_packets_signalled = 0; // reset very early packet warning signaller
 
@@ -594,7 +599,8 @@ void *rtp_buffered_audio_processor(void *arg) {
             if ((packets_played_in_this_sequence == 0) || (time_from_last_buffer_time > 0)) {
 
               payload_length = 0;
-              if (ssrc_is_recognised(payload_ssrc) != 0) {
+              int payload_ssrc_recognised = (ssrc_is_recognised(payload_ssrc) != 0);
+              if (payload_ssrc_recognised) {
                 // prepare_decoding_chain(conn, payload_ssrc);
                 unsigned long long new_payload_length = 0;
                 payload_pointer = m + leading_free_space_length;
@@ -614,9 +620,6 @@ void *rtp_buffered_audio_processor(void *arg) {
                       // https://libsodium.gitbook.io/doc/secret-key_cryptography/aead/chacha20-poly1305/ietf_chacha20-poly1305_construction
                       // Note: the eight-byte nonce must be front-padded out to 12 bytes.
 
-                      // Leave leading_free_space_length bytes at the start for possible headers
-                      // like an ADTS header (7 bytes)
-                      memset(m, 0, leading_free_space_length);
                       response = crypto_aead_chacha20poly1305_ietf_decrypt(
                           payload_pointer,     // where the decrypted payload will start
                           &new_payload_length, // mlen_p
@@ -652,6 +655,7 @@ void *rtp_buffered_audio_processor(void *arg) {
                         payload_pointer =
                             payload_pointer - 7; // including the 7-byte leader for the ADTS
                         payload_length = payload_length + 7;
+                        memset(payload_pointer, 0, 7);
 
                         // now, fill in the 7-byte ADTS information, which seems to be needed by
                         // the decoder we made room for it in the front of the buffer by filling
@@ -710,6 +714,7 @@ void *rtp_buffered_audio_processor(void *arg) {
                       }
                     }
                     int skip_this_block = 0;
+                    size_t payload_block_length = get_ssrc_block_length(payload_ssrc);
                     if (timestamp_difference < 0) {
 
                       // uncomment this to work back to replace buffers that have been already
@@ -734,12 +739,12 @@ void *rtp_buffered_audio_processor(void *arg) {
                       // (?)
 
                       int32_t abs_timestamp_difference = -timestamp_difference;
-                      if ((size_t)abs_timestamp_difference > get_ssrc_block_length(payload_ssrc)) {
+                      if ((size_t)abs_timestamp_difference > payload_block_length) {
                         skip_this_block = 1;
                         debug(2,
                               "skipping block %u because it is too old. Timestamp "
                               "difference: %d, length of block: %zu.",
-                              seq_no, timestamp_difference, get_ssrc_block_length(payload_ssrc));
+                              seq_no, timestamp_difference, payload_block_length);
                       }
                     }
                     if ((skip_this_block == 0) && (adts_too_large == 0)) {
@@ -757,23 +762,26 @@ void *rtp_buffered_audio_processor(void *arg) {
                     }
                   }
                 } else {
-                  debug(3,
-                        "skipped deciphering block %u with timestamp %u because its lead time is "
-                        "out of range at %g "
-                        "seconds.",
-                        seq_no, timestamp, lead_time * 1.0E-9);
-                  uint32_t currentAnchorRTP = 0;
-                  uint64_t currentAnchorLocalTime = 0;
-                  if (get_ptp_anchor_local_time_info(conn, &currentAnchorRTP,
-                                                     &currentAnchorLocalTime) == clock_ok) {
-                    debug(3, "anchorRTP: %u, anchorLocalTime: %" PRIu64 ".", currentAnchorRTP,
-                          currentAnchorLocalTime);
-                  } else {
-                    debug(3, "Clock not okay");
+                  if (debug_level() >= 3) {
+                    debug(3,
+                          "skipped deciphering block %u with timestamp %u because its lead time "
+                          "is out of range at %g "
+                          "seconds.",
+                          seq_no, timestamp, lead_time_s);
+                    uint32_t currentAnchorRTP = 0;
+                    uint64_t currentAnchorLocalTime = 0;
+                    if (get_ptp_anchor_local_time_info(conn, &currentAnchorRTP,
+                                                       &currentAnchorLocalTime) == clock_ok) {
+                      debug(3, "anchorRTP: %u, anchorLocalTime: %" PRIu64 ".", currentAnchorRTP,
+                            currentAnchorLocalTime);
+                    } else {
+                      debug(3, "Clock not okay");
+                    }
                   }
                 }
               } else {
-                debug(2, "Unrecognised or invalid ssrc: %s.", get_ssrc_name(payload_ssrc));
+                if (debug_level() >= 2)
+                  debug(2, "Unrecognised or invalid ssrc: %s.", get_ssrc_name(payload_ssrc));
               }
             } else {
               debug(1, "dropping buffer that should have played before the last actually played.");
@@ -781,12 +789,12 @@ void *rtp_buffered_audio_processor(void *arg) {
             new_audio_block_needed = 1; // the block has been used up and is no longer current
           } else {
             if ((very_early_packets_signalled == 0) &&
-                (lead_time * 1E-9 > (config.audio_decoded_buffer_desired_length + 0.2))) {
+                (lead_time_s > decoded_buffer_early_threshold)) {
               debug(1,
                     "incoming frame, sequence number %u suddenly has a lead time of %f seconds, "
                     "with a desired "
                     "decoded buffer length of %f.",
-                    seq_no, 1.0 * lead_time * 1E-9, config.audio_decoded_buffer_desired_length);
+                    seq_no, lead_time_s, config.audio_decoded_buffer_desired_length);
               very_early_packets_signalled = 1;
             }
             if (conn->input_rate > 0) {

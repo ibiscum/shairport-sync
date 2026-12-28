@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+### Fixed
+- `configure.ac`
+  - Corrected `--with-create-user-group` handling to use the proper `with_create_user_group` variable, so explicit configure selections are applied consistently.
+  - Unified PipeWire minimum-version messaging between pkg-config and non-pkg-config detection paths to `libpipewire-0.3 >= 1.0.5`.
+  - Declared `--with-airplay-2` before dependent checks and used intermediate request flags to simplify repeated metadata/D-Bus condition logic without changing behavior.
+  - Added a shared pkg-config-or-library-check helper macro and applied it to repeated dependency-check blocks (e.g. `popt`, `libconfig`, `libdaemon`) to reduce duplication.
+  - Normalized selected configure diagnostics for consistent naming/style (e.g. `PipeWire`, `AirPlay 2`).
+
+### Documentation
+- `docs/Advanced Topics/Metadata.md`
+  - Added a configure-option dependency summary table showing how metadata-related configure flags map to compile-time gates and implied metadata/hub requirements.
+
+### Tests
+- `tests/test_metadata_hub_handle_command_plist.c`
+  - Made the non-string album regression expectation conditional on `CONFIG_METADATA_PIPE`, so the test passes in builds where D-Bus metadata hub support is enabled without metadata-pipe compilation.
+
+### Improved
+- `activity_monitor.c`
+  - Reduced mutex churn in `activity_monitor_signify_activity(...)` by signaling under the existing lock and performing transition hooks after unlock, avoiding an extra lock/unlock cycle.
+  - Added a shared nanoseconds-to-`timespec` helper to remove duplicated timeout-conversion logic.
+  - Preferred a monotonic timeout base for timed waits where available by configuring the activity-monitor condition variable clock, with fallback to realtime behavior when unsupported.
+  - Made start/stop handling of `activity_monitor_running` consistently mutex-guarded to reduce cross-thread state races during lifecycle transitions.
+- `alac.c`
+  - Performed a safe first-pass decode-path cleanup: replaced hard-coded buffer element sizes with `sizeof(...)`, switched deinterlace/output byte packing loops to pointer-walk writes, and hoisted per-frame invariants (`shift`/`mask`/stride) out of inner loops.
+- `ap2_buffered_audio_processor.c`
+  - Applied a safe first-pass hot-path tidy-up by hoisting per-iteration invariants (decoded-buffer thresholds, lead-time seconds, and block-length reuse), reducing repeated work in packet handling and timing checks.
+  - Reduced decrypt-path buffer clearing from the full lead-in region to the exact ADTS-header bytes used when AAC framing is emitted.
+  - Added light debug-level gating around expensive diagnostic paths to avoid unnecessary formatting/helper calls in non-verbose runs.
+- `ap2_event_receiver.c`
+  - Added light debug-level gating around expensive event-port payload/reply formatting to avoid unnecessary string work when corresponding verbosity is not enabled.
+  - Replaced the periodic idle `usleep` loop in the receiver thread with a blocking cancellation-point wait (`pause`) to eliminate wakeup polling overhead without changing thread lifecycle behavior.
+- `audio_alsa.c`
+  - Applied a safe first-pass cleanup by hoisting repeated output-format invariants in delay/standby-monitor paths and adding light debug-level gating around high-frequency verbose logs, without changing playback behavior.
+- `audio_dummy.c`
+  - Added debug-level gating around per-frame lead-time diagnostics to avoid unnecessary time reads/formatting outside verbose runs, removed unused includes, and made lead-time subtraction explicitly signed for correct negative offsets.
+- `audio_pipe.c`
+  - Added a short retry backoff when reopening an unattached pipe in the play path to reduce repeated open syscall churn when no reader is present, moved error-string buffer allocation to the rare error path, and added a defensive write-size overflow guard.
+
 ## [5.8.2-ibiscum.2] 2026-12-27
 
 ### Fixed

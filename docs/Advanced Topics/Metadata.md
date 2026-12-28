@@ -70,6 +70,19 @@ Each backend uses its own bounded producer-consumer queue:
 | `hub` | `CONFIG_METADATA_HUB` | `metadata_hub_thread_function` | In-memory metadata hub used by higher-level integrations (including D-Bus-facing paths) |
 | `mqtt` | `CONFIG_MQTT` | `metadata_mqtt_thread_function` | MQTT publish path |
 
+### Configure-option dependency summary
+
+| Configure option | Direct compile-time effect | Dependency / implication |
+|---|---|---|
+| `--with-metadata` | Enables `CONFIG_METADATA` and includes metadata-pipe support (`CONFIG_METADATA_PIPE`) | Convenience option for metadata feed + pipe output |
+| `--with-metadata-pipe` | Enables `CONFIG_METADATA_PIPE` | Also enables `CONFIG_METADATA` |
+| `--with-metadata-multicast` | Enables `CONFIG_METADATA_MULTICAST` | Also enables `CONFIG_METADATA` |
+| `--with-mqtt-client` | Enables `CONFIG_MQTT` | Also enables `CONFIG_METADATA`, `CONFIG_DACP_CLIENT`, and `CONFIG_METADATA_HUB` |
+| `--with-dbus-interface` | Enables `CONFIG_DBUS_INTERFACE` | Also enables `CONFIG_DACP_CLIENT` and `CONFIG_METADATA_HUB` |
+| `--with-mpris-interface` | Enables `CONFIG_MPRIS_INTERFACE` | Also enables `CONFIG_DACP_CLIENT` and `CONFIG_METADATA_HUB` |
+| `--with-airplay-2` + metadata pipe enabled | Enables `CONFIG_AIRPLAY_2` | Requires `CONFIG_METADATA_HUB` when metadata pipe support is included |
+
+
 Common queue behavior:
 
 - Capacity is 500 items per backend queue.

@@ -31,9 +31,6 @@
 #include "audio.h"
 #include "common.h"
 #include <inttypes.h> // for PRId64 and friends
-#include <stdio.h>
-#include <sys/time.h>
-#include <unistd.h>
 
 static int init(__attribute__((unused)) int argc, __attribute__((unused)) char **argv) { return 0; }
 
@@ -53,8 +50,8 @@ static int play(__attribute__((unused)) void *buf, __attribute__((unused)) int s
                 int sample_type, uint32_t timestamp, uint64_t playtime) {
 
   // sample code using some of the extra information
-  if (sample_type == play_samples_are_timed) {
-    int64_t lead_time = playtime - get_absolute_time_in_ns();
+  if ((sample_type == play_samples_are_timed) && (debug_level() >= 2)) {
+    int64_t lead_time = (int64_t)playtime - (int64_t)get_absolute_time_in_ns();
     debug(2, "leadtime for frame %u is %" PRId64 " nanoseconds, i.e. %f seconds.", timestamp,
           lead_time, 0.000000001 * lead_time);
   }
