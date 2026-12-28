@@ -1733,6 +1733,7 @@ static int precision_delay_and_status(snd_pcm_state_t *state, snd_pcm_sframes_t 
                                       yndk_type *using_update_timestamps) {
   snd_pcm_state_t state_temp = SND_PCM_STATE_DISCONNECTED;
   snd_pcm_sframes_t delay_temp = 0;
+  const uint64_t output_rate = RATE_FROM_ENCODED_FORMAT(current_encoded_output_format);
   if (using_update_timestamps)
     *using_update_timestamps = YNDK_DONT_KNOW;
   int ret = alsa_handle_status;
@@ -1863,8 +1864,7 @@ static int precision_delay_and_status(snd_pcm_state_t *state, snd_pcm_sframes_t 
           if (ret == 0) {
             uint64_t delta = time_now_ns - update_timestamp_ns;
 
-            uint64_t frames_played_since_last_interrupt =
-                RATE_FROM_ENCODED_FORMAT(current_encoded_output_format);
+            uint64_t frames_played_since_last_interrupt = output_rate;
             frames_played_since_last_interrupt = frames_played_since_last_interrupt * delta;
             frames_played_since_last_interrupt = frames_played_since_last_interrupt / 1000000000;
 
@@ -1896,7 +1896,9 @@ static int precision_delay_and_status(snd_pcm_state_t *state, snd_pcm_sframes_t 
     *delay = delay_temp;
   if (state != NULL)
     *state = state_temp;
-  debug(3, "precision_delay_and_status returning state: %d and delay %ld.", state_temp, delay_temp);
+  if (debug_level() >= 3)
+    debug(3, "precision_delay_and_status returning state: %d and delay %ld.", state_temp,
+          delay_temp);
   return ret;
 }
 
@@ -2005,7 +2007,8 @@ static int do_play(void *buf, int samples) {
       }
 
       snd_pcm_state_t prior_state = state; // keep this for afterwards....
-      debug(4, "alsa: write %d frames.", samples);
+      if (debug_level() >= 4)
+        debug(4, "alsa: write %d frames.", samples);
       ret = alsa_pcm_write(alsa_handle, buf, samples);
       if (ret == -EIO) {
         debug(1, "alsa: I/O Error.");
@@ -2310,7 +2313,8 @@ static void *alsa_buffer_monitor_thread_code(__attribute__((unused)) void *arg) 
       alsa_device_initialised = 1;
     }
     int sleep_time_us = (int)(config.disable_standby_mode_silence_scan_interval * 1000000);
-    if (sleep_time_actual_ns > ((8 * sleep_time_us * 1000) / 4))
+    int64_t sleep_threshold_ns = ((int64_t)8 * sleep_time_us * 1000) / 4;
+    if (sleep_time_actual_ns > sleep_threshold_ns)
       debug(1,
             "alsa_buffer_monitor_thread_code sleep was %.6f sec but request was for %.6f sec. "
             "Disabling standby may not work properly!",
@@ -2361,9 +2365,13 @@ static void *alsa_buffer_monitor_thread_code(__attribute__((unused)) void *arg) 
       if (current_delay < minimum_dac_queue_size) {
         minimum_dac_queue_size = current_delay; // update for display later
       }
+      const int32_t encoded_output_format = current_encoded_output_format;
+      const unsigned int output_rate = RATE_FROM_ENCODED_FORMAT(encoded_output_format);
+      const unsigned int output_channels = CHANNELS_FROM_ENCODED_FORMAT(encoded_output_format);
+      const size_t sample_size = fr[FORMAT_FROM_ENCODED_FORMAT(encoded_output_format)].sample_size;
 
       long buffer_size_threshold = (long)(config.disable_standby_mode_silence_threshold *
-                                          RATE_FROM_ENCODED_FORMAT(current_encoded_output_format));
+                                          output_rate);
       // debug(1, "current_delay: %" PRIu64 ", buffer_size: %ld, buffer_size_threshold %ld,
       // frames_of_silence: %d.", current_delay, buffer_size, buffer_size_threshold,
       // buffer_size_threshold - buffer_size + current_alsa_configuration->rate / 10);
@@ -2372,12 +2380,8 @@ static void *alsa_buffer_monitor_thread_code(__attribute__((unused)) void *arg) 
       // debug(1, "buffer_size %d, buffer_size_threshold %d.", buffer_size,
       // buffer_size_threshold);
       if (buffer_size < buffer_size_threshold) {
-        int frames_of_silence = buffer_size_threshold - buffer_size +
-                                RATE_FROM_ENCODED_FORMAT(current_encoded_output_format) / 10;
-        size_of_silence_buffer =
-            frames_of_silence *
-            fr[FORMAT_FROM_ENCODED_FORMAT(current_encoded_output_format)].sample_size *
-            CHANNELS_FROM_ENCODED_FORMAT(current_encoded_output_format);
+        int frames_of_silence = buffer_size_threshold - buffer_size + output_rate / 10;
+        size_of_silence_buffer = (size_t)frames_of_silence * sample_size * output_channels;
         void *silence = calloc(size_of_silence_buffer, 1);
         if (silence == NULL) {
           warn("disable_standby_mode has been turned off because a memory allocation error "
@@ -2398,9 +2402,9 @@ static void *alsa_buffer_monitor_thread_code(__attribute__((unused)) void *arg) 
                                    dither_random_number_store, current_encoded_output_format);
 
           ret = do_play(silence, frames_of_silence);
-          debug(4, "Played %u frames of silence on %u channels, equal to %zu bytes.",
-                frames_of_silence, CHANNELS_FROM_ENCODED_FORMAT(current_encoded_output_format),
-                size_of_silence_buffer);
+          if (debug_level() >= 4)
+            debug(4, "Played %u frames of silence on %u channels, equal to %zu bytes.",
+                  frames_of_silence, output_channels, size_of_silence_buffer);
           frame_count++;
           pthread_cleanup_pop(1); // free malloced buffer
           if (ret < 0) {

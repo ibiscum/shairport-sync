@@ -27,6 +27,7 @@
  */
 
 #include "common.h"
+#include "utilities/exit.h"
 #include "utilities/network_utilities.h"
 
 #ifdef CONFIG_USE_GIT_VERSION_STRING
@@ -1458,6 +1459,7 @@ void command_start(void) {
 void command_execute(const char *command, const char *extra_argument, const int block) {
   // this has a cancellation point if waiting is enabled
   if (command) {
+    const int should_block = block && (exit_is_requested() == 0);
     char new_command_buffer[2048];
     char *full_command = (char *)command;
     if (extra_argument != NULL) {
@@ -1483,7 +1485,7 @@ void command_execute(const char *command, const char *extra_argument, const int 
         _exit(EXIT_FAILURE); /* only if execv fails */
       }
     } else {
-      if (block) { /* pid!=0 means parent process and if blocking is true, wait for
+      if (should_block) { /* pid!=0 means parent process and if blocking is true, wait for
                                     process to finish */
         pid_t rc = waitpid(pid, 0, 0); /* wait for child to exit */
         if ((rc != pid) && (errno != ECHILD)) {

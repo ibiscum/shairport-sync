@@ -181,7 +181,10 @@ Interpretation:
 1. If FIFO is not open, retries opening it.
 2. If open, computes bytes to write from sample count and `bytes_per_frame`.
 3. Writes raw PCM bytes directly to FIFO.
-4. Suppresses repeated warning spam by logging non-EPIPE write errors once.
+4. Uses a non-blocking writer FD (Shairport Sync side) so a full FIFO does not stall the player
+   thread; full-pipe conditions return `-EAGAIN` and the current block is dropped.
+5. Suppresses repeated warning spam by logging congestion/non-EPIPE errors once until writes
+   succeed again.
 
 Behavior with no reader:
 
@@ -201,8 +204,40 @@ Behavior with no reader:
 ## Error Handling Notes
 
 - ENXIO on open is expected when no reader is attached.
+- EAGAIN / EWOULDBLOCK on write means the FIFO is full (downstream congestion); Shairport Sync
+  keeps running and retries on later blocks.
 - EPIPE on write is treated as expected disconnect behavior.
 - Other write/open errors are logged.
+
+## Field Findings (Pipe + Snapcast/Snapserver)
+
+Observed runtime patterns under load:
+
+- Repeated `audio_pipe` congestion warnings (`EAGAIN`/`EWOULDBLOCK`) indicate the FIFO writer is
+  outrunning the reader.
+- During sustained congestion, AP2 buffered-stream timestamp discontinuities and dropped/muted
+  blocks can occur.
+- Metadata pipe queues may also fill if their reader is slow, causing metadata drops.
+
+Interpretation:
+
+- Non-blocking FIFO writes protect Shairport Sync from stalling, but they do not remove downstream
+  bottlenecks.
+- Congestion shifts failure mode from “blocking/hanging writer” to “dropped audio blocks with
+  continuity artifacts.”
+
+## Operational Recommendations
+
+1. Keep Snapserver/Snapcast FIFO readers continuously active and healthy before starting playback.
+2. Ensure only the intended process reads the audio FIFO.
+3. Keep fixed, matching format/rate/channel settings on both sides (avoid `auto` lists for FIFO
+   transport).
+4. If congestion persists, reduce transport pressure first (for example test `S16_LE` at 48 kHz,
+   stereo) and compare stability.
+5. Monitor logs for:
+   - `audio_pipe ... congested; dropping current audio block`
+   - AP2 buffered timestamp discontinuity/drop messages
+   - `metadata queue "pipe" full` (if metadata pipe output is enabled)
 
 ## Short Sequence Diagram
 

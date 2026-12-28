@@ -28,3 +28,4 @@ SOFTWARE.
 void exit_init();
 void exit_request(const int exit_status); // call this to ask for the program to be exited.
 // pass in EXIT_SUCCESS or EXIT_FAILURE.
+int exit_is_requested(void);

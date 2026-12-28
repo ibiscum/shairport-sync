@@ -11,7 +11,7 @@
 
 shairport_cfg config;
 struct metadata_bundle metadata_store;
-metadata_watcher metadata_watchers[number_of_watchers];
+metadata_watcher metadata_watchers[METADATA_HUB_WATCHER_SLOTS];
 
 int dacp_named_pthread_create_calls = 0;
 int dacp_named_pthread_create_return_value = 0;

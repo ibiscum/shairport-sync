@@ -28,11 +28,24 @@
 #include "pc_queue.h"
 
 #include <errno.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
 void pc_queue_init(pc_queue *the_queue, char *items, size_t item_size, uint32_t number_of_items,
                    const char *name) {
+  if (the_queue == NULL)
+    die("pc_queue_init called with NULL queue pointer.");
+  if (items == NULL)
+    die("pc_queue_init called with NULL items storage.");
+  if (item_size == 0)
+    die("pc_queue_init called with zero item size.");
+  if (number_of_items == 0)
+    die("pc_queue_init called with zero queue capacity.");
+  if (item_size > (SIZE_MAX / number_of_items))
+    die("pc_queue_init queue storage size overflow: item_size=%zu, capacity=%u.", item_size,
+        number_of_items);
+
   if (name)
     debug(4, "Creating metadata queue \"%s\".", name);
   else
@@ -105,6 +118,10 @@ int pc_queue_add_item(pc_queue *the_queue, const void *the_stuff, int block) {
   int response = 0;
   int rc;
   if (the_queue) {
+    if (the_stuff == NULL) {
+      debug(1, "Adding a NULL item to queue \"%s\".", the_queue->name ? the_queue->name : "(unnamed)");
+      return EINVAL;
+    }
     if (block == 0) {
       rc = pthread_mutex_trylock(&the_queue->pc_queue_lock);
       if (rc == EBUSY)
@@ -122,11 +139,6 @@ int pc_queue_add_item(pc_queue *the_queue, const void *the_stuff, int block) {
       if (the_queue->count + 1 == the_queue->capacity)
         debug(3, "metadata queue \"%s\": is now full with %u items in it!",
               the_queue->name ? the_queue->name : "(unnamed)", the_queue->count + 1);
-      // The waiter cannot reacquire the mutex until after the item is committed.
-      rc = pthread_cond_signal(&the_queue->pc_queue_item_added_signal);
-      if (rc)
-        debug(1, "metadata queue \"%s\": error signalling after pc_queue_add_item",
-              the_queue->name ? the_queue->name : "(unnamed)");
       uint32_t i = the_queue->eoq;
       void *p = (char *)the_queue->items + the_queue->item_size * i;
       //    void * p = &the_queue->qbase + the_queue->item_size*the_queue->eoq;
@@ -139,6 +151,11 @@ int pc_queue_add_item(pc_queue *the_queue, const void *the_stuff, int block) {
         i = 0;
       the_queue->eoq = i;
       the_queue->count++;
+      // The waiter cannot reacquire the mutex until after the item is committed.
+      rc = pthread_cond_signal(&the_queue->pc_queue_item_added_signal);
+      if (rc)
+        debug(1, "metadata queue \"%s\": error signalling after pc_queue_add_item",
+              the_queue->name ? the_queue->name : "(unnamed)");
     } else {
       response = EWOULDBLOCK; // a bit arbitrary, this.
       debug(3,
@@ -158,6 +175,11 @@ int pc_queue_get_item(pc_queue *the_queue, void *the_stuff) {
   int rc;
   int response = 0;
   if (the_queue) {
+    if (the_stuff == NULL) {
+      debug(1, "Removing an item into NULL storage from queue \"%s\".",
+            the_queue->name ? the_queue->name : "(unnamed)");
+      return EINVAL;
+    }
     rc = pthread_mutex_lock(&the_queue->pc_queue_lock);
     if (rc) {
       debug(1, "metadata queue \"%s\": error locking for pc_queue_get_item",
@@ -179,10 +201,6 @@ int pc_queue_get_item(pc_queue *the_queue, void *the_stuff) {
       debug(4, "metadata queue- \"%s\" %u/%u.",
             the_queue->name ? the_queue->name : "(unnamed)", the_queue->count - 1,
             the_queue->capacity);
-      rc = pthread_cond_signal(&the_queue->pc_queue_item_removed_signal);
-      if (rc)
-        debug(1, "metadata queue \"%s\": error signalling after pc_queue_get_item",
-              the_queue->name ? the_queue->name : "(unnamed)");
       uint32_t i = the_queue->toq;
       void *p = (char *)the_queue->items + the_queue->item_size * i;
       memcpy(the_stuff, p, the_queue->item_size);
@@ -191,6 +209,10 @@ int pc_queue_get_item(pc_queue *the_queue, void *the_stuff) {
         i = 0;
       the_queue->toq = i;
       the_queue->count--;
+      rc = pthread_cond_signal(&the_queue->pc_queue_item_removed_signal);
+      if (rc)
+        debug(1, "metadata queue \"%s\": error signalling after pc_queue_get_item",
+              the_queue->name ? the_queue->name : "(unnamed)");
     }
     pthread_cleanup_pop(1); // unlock the queue lock.
   } else {

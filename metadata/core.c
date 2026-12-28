@@ -30,6 +30,7 @@
 
 #include <errno.h>
 #include <inttypes.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -153,7 +154,7 @@
 // control commands should be sent. It is 3689 for iTunes but varies for iOS devices.
 //    ``
 
-int metadata_running = 0;
+_Atomic int metadata_running = 0;
 
 static int metadata_dup_data_or_log(pc_queue *queue, metadata_package *pack, const char *data,
                                     uint32_t length) {
@@ -163,6 +164,11 @@ static int metadata_dup_data_or_log(pc_queue *queue, metadata_package *pack, con
           "Dropping item.",
           queue->name ? queue->name : "(unnamed)", length, pack->type, pack->code);
     return EINVAL;
+  }
+
+  if ((data != NULL) && (length == 0)) {
+    pack->data = NULL;
+    return 0;
   }
 
   if (data)
@@ -204,7 +210,7 @@ void metadata_queue_delete(pc_queue *queue) {
 
 void metadata_init(void) {
 
-  if (metadata_running)
+  if (atomic_load_explicit(&metadata_running, memory_order_acquire))
     return;
 
 #ifdef CONFIG_METADATA_PIPE
@@ -222,15 +228,15 @@ void metadata_init(void) {
 #ifdef CONFIG_MQTT
   metadata_mqtt_queue_init();
 #endif
-  metadata_running = 1;
+  atomic_store_explicit(&metadata_running, 1, memory_order_release);
 }
 
 void metadata_stop(void) {
-  if (metadata_running) {
+  if (atomic_load_explicit(&metadata_running, memory_order_acquire)) {
     debug(2, "metadata_stop called.");
 
   // Mark metadata as stopped before teardown so repeated stop calls are harmless.
-  metadata_running = 0;
+  atomic_store_explicit(&metadata_running, 0, memory_order_release);
 
 #ifdef CONFIG_MQTT
     metadata_mqtt_queue_stop();
@@ -253,13 +259,17 @@ void metadata_stop(void) {
 int send_metadata_to_queue(pc_queue *queue, const uint32_t type, const uint32_t code,
                            const char *data, const uint32_t length, rtsp_message *carrier,
                            int block) {
+  if (queue == NULL) {
+    debug(1, "send_metadata_to_queue called with NULL queue for type %x, code %x.", type, code);
+    return EINVAL;
+  }
 
   // clang-format off
   // parameters:
   //   type,
   //   code,
   //   pointer to data or NULL,
-  //   length of data or NULL,
+  //   length of data (zero if there is no payload),
   //   the rtsp_message or NULL,
 
   // the rtsp_message is sent for 'core' messages, because it contains the data
@@ -326,42 +336,35 @@ int send_metadata_to_queue(pc_queue *queue, const uint32_t type, const uint32_t 
 
 int send_metadata(const uint32_t type, const uint32_t code, const char *data, const uint32_t length,
                   rtsp_message *carrier, int block) {
-                  
-  (void)type;
-  (void)code;
-  (void) data;
-  (void) length;
-  (void) carrier;
-  (void) block; // might be conditionally unreferenced...
-  
+  if (!atomic_load_explicit(&metadata_running, memory_order_acquire))
+    return 0;
+
   int rc = 0;
   int this_rc;
-  if (config.metadata_enabled) {
 
 #ifdef CONFIG_METADATA_PIPE
-    this_rc = send_metadata_to_pipe_queue(type, code, data, length, carrier, block);
-    if ((rc == 0) && (this_rc != 0))
-      rc = this_rc;
+  this_rc = send_metadata_to_pipe_queue(type, code, data, length, carrier, block);
+  if ((rc == 0) && (this_rc != 0))
+    rc = this_rc;
 #endif
 
 #ifdef CONFIG_METADATA_MULTICAST
-    this_rc = send_metadata_to_multicast_queue(type, code, data, length, carrier, block);
-    if ((rc == 0) && (this_rc != 0))
-      rc = this_rc;
+  this_rc = send_metadata_to_multicast_queue(type, code, data, length, carrier, block);
+  if ((rc == 0) && (this_rc != 0))
+    rc = this_rc;
 #endif
 
 #ifdef CONFIG_METADATA_HUB
-    this_rc = send_metadata_to_hub_queue(type, code, data, length, carrier, block);
-    if ((rc == 0) && (this_rc != 0))
-      rc = this_rc;
+  this_rc = send_metadata_to_hub_queue(type, code, data, length, carrier, block);
+  if ((rc == 0) && (this_rc != 0))
+    rc = this_rc;
 #endif
 
 #ifdef CONFIG_MQTT
-    this_rc = send_metadata_to_mqtt_queue(type, code, data, length, carrier, block);
-    if ((rc == 0) && (this_rc != 0))
-      rc = this_rc;
+  this_rc = send_metadata_to_mqtt_queue(type, code, data, length, carrier, block);
+  if ((rc == 0) && (this_rc != 0))
+    rc = this_rc;
 #endif
-  }
   return rc;
 }
 

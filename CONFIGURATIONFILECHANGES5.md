@@ -128,15 +128,15 @@ The following old settings have been removed:
 
 ## What Should You Do?
 
-**For most users:** Your existing configuration file will continue to work, though you might have to make some minimal changes.
+**For most users:** Your existing configuration file will continue to work, though you might want to make some minimal changes.
 
 **Must Do**
 
-* If you use PipeWire or PulseAudio, please change over to the new configuration file settings and backend names immediately.
+* If you use PipeWire or PulseAudio, please change over to the new configuration file settings and backend names.
 
 **Should Do**
 
-* If you are using ALSA plugins, e.g. `plughw:1` to transcode from 44.1k to 48k, consider outputing directly to the underlying hardware device -- `hw:1` in this example -- allowing Shairport Sync to transcode if needed.
+* If you are using ALSA plugins, e.g. `plughw:1` to transcode from 44.1k to 48k, consider outputting directly to the underlying hardware device -- `hw:1` in this example -- allowing Shairport Sync to transcode if needed.
 
 **If you want to use new features:**
 

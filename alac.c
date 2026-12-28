@@ -83,14 +83,20 @@ void alac_free(alac_file *alac) {
 }
 
 void alac_allocate_buffers(alac_file *alac) {
-  alac->predicterror_buffer_a = malloc(alac->setinfo_max_samples_per_frame * 4);
-  alac->predicterror_buffer_b = malloc(alac->setinfo_max_samples_per_frame * 4);
+  alac->predicterror_buffer_a =
+      malloc(alac->setinfo_max_samples_per_frame * sizeof(*alac->predicterror_buffer_a));
+  alac->predicterror_buffer_b =
+      malloc(alac->setinfo_max_samples_per_frame * sizeof(*alac->predicterror_buffer_b));
 
-  alac->outputsamples_buffer_a = malloc(alac->setinfo_max_samples_per_frame * 4);
-  alac->outputsamples_buffer_b = malloc(alac->setinfo_max_samples_per_frame * 4);
+  alac->outputsamples_buffer_a =
+      malloc(alac->setinfo_max_samples_per_frame * sizeof(*alac->outputsamples_buffer_a));
+  alac->outputsamples_buffer_b =
+      malloc(alac->setinfo_max_samples_per_frame * sizeof(*alac->outputsamples_buffer_b));
 
-  alac->uncompressed_bytes_buffer_a = malloc(alac->setinfo_max_samples_per_frame * 4);
-  alac->uncompressed_bytes_buffer_b = malloc(alac->setinfo_max_samples_per_frame * 4);
+  alac->uncompressed_bytes_buffer_a =
+      malloc(alac->setinfo_max_samples_per_frame * sizeof(*alac->uncompressed_bytes_buffer_a));
+  alac->uncompressed_bytes_buffer_b =
+      malloc(alac->setinfo_max_samples_per_frame * sizeof(*alac->uncompressed_bytes_buffer_b));
 }
 
 void alac_set_info(alac_file *alac, const char *inputbuffer) {
@@ -537,6 +543,7 @@ static void deinterlace_16(int32_t *buffer_a, int32_t *buffer_b, int16_t *buffer
                            int numchannels, int numsamples, uint8_t interlacing_shift,
                            uint8_t interlacing_leftweight) {
   int i;
+  int16_t *out = buffer_out;
   if (numsamples <= 0)
     return;
 
@@ -559,8 +566,9 @@ static void deinterlace_16(int32_t *buffer_a, int32_t *buffer_b, int16_t *buffer
         _Swap16(right);
       }
 
-      buffer_out[i * numchannels] = left;
-      buffer_out[i * numchannels + 1] = right;
+      out[0] = left;
+      out[1] = right;
+      out += numchannels;
     }
 
     return;
@@ -579,8 +587,9 @@ static void deinterlace_16(int32_t *buffer_a, int32_t *buffer_b, int16_t *buffer
       _Swap16(right);
     }
 
-    buffer_out[i * numchannels] = left;
-    buffer_out[i * numchannels + 1] = right;
+    out[0] = left;
+    out[1] = right;
+    out += numchannels;
   }
 }
 
@@ -590,6 +599,10 @@ static void deinterlace_24(int32_t *buffer_a, int32_t *buffer_b, int uncompresse
                            int numsamples, uint8_t interlacing_shift,
                            uint8_t interlacing_leftweight) {
   int i;
+  uint8_t *out = (uint8_t *)buffer_out;
+  const int out_step = numchannels * 3;
+  const int shift_bits = uncompressed_bytes * 8;
+  const uint32_t mask = (uncompressed_bytes > 0) ? ~(0xFFFFFFFFu << shift_bits) : 0;
   if (numsamples <= 0)
     return;
 
@@ -607,21 +620,21 @@ static void deinterlace_24(int32_t *buffer_a, int32_t *buffer_b, int uncompresse
       left = right + difference;
 
       if (uncompressed_bytes) {
-        uint32_t mask = ~(0xFFFFFFFF << (uncompressed_bytes * 8));
-        left <<= (uncompressed_bytes * 8);
-        right <<= (uncompressed_bytes * 8);
+        left <<= shift_bits;
+        right <<= shift_bits;
 
         left |= uncompressed_bytes_buffer_a[i] & mask;
         right |= uncompressed_bytes_buffer_b[i] & mask;
       }
 
-      ((uint8_t *)buffer_out)[i * numchannels * 3] = (left) & 0xFF;
-      ((uint8_t *)buffer_out)[i * numchannels * 3 + 1] = (left >> 8) & 0xFF;
-      ((uint8_t *)buffer_out)[i * numchannels * 3 + 2] = (left >> 16) & 0xFF;
+      out[0] = (left) & 0xFF;
+      out[1] = (left >> 8) & 0xFF;
+      out[2] = (left >> 16) & 0xFF;
 
-      ((uint8_t *)buffer_out)[i * numchannels * 3 + 3] = (right) & 0xFF;
-      ((uint8_t *)buffer_out)[i * numchannels * 3 + 4] = (right >> 8) & 0xFF;
-      ((uint8_t *)buffer_out)[i * numchannels * 3 + 5] = (right >> 16) & 0xFF;
+      out[3] = (right) & 0xFF;
+      out[4] = (right >> 8) & 0xFF;
+      out[5] = (right >> 16) & 0xFF;
+      out += out_step;
     }
 
     return;
@@ -635,21 +648,21 @@ static void deinterlace_24(int32_t *buffer_a, int32_t *buffer_b, int uncompresse
     right = buffer_b[i];
 
     if (uncompressed_bytes) {
-      uint32_t mask = ~(0xFFFFFFFF << (uncompressed_bytes * 8));
-      left <<= (uncompressed_bytes * 8);
-      right <<= (uncompressed_bytes * 8);
+      left <<= shift_bits;
+      right <<= shift_bits;
 
       left |= uncompressed_bytes_buffer_a[i] & mask;
       right |= uncompressed_bytes_buffer_b[i] & mask;
     }
 
-    ((uint8_t *)buffer_out)[i * numchannels * 3] = (left) & 0xFF;
-    ((uint8_t *)buffer_out)[i * numchannels * 3 + 1] = (left >> 8) & 0xFF;
-    ((uint8_t *)buffer_out)[i * numchannels * 3 + 2] = (left >> 16) & 0xFF;
+    out[0] = (left) & 0xFF;
+    out[1] = (left >> 8) & 0xFF;
+    out[2] = (left >> 16) & 0xFF;
 
-    ((uint8_t *)buffer_out)[i * numchannels * 3 + 3] = (right) & 0xFF;
-    ((uint8_t *)buffer_out)[i * numchannels * 3 + 4] = (right >> 8) & 0xFF;
-    ((uint8_t *)buffer_out)[i * numchannels * 3 + 5] = (right >> 16) & 0xFF;
+    out[3] = (right) & 0xFF;
+    out[4] = (right >> 8) & 0xFF;
+    out[5] = (right >> 16) & 0xFF;
+    out += out_step;
   }
 }
 
@@ -818,19 +831,22 @@ void alac_decode_frame(alac_file *alac, const unsigned char *inbuffer, void *out
     }
     case 24: {
       int i;
+      uint8_t *out = (uint8_t *)outbuffer;
+      const int out_step = alac->numchannels * 3;
+      const int shift_bits = uncompressed_bytes * 8;
+      const uint32_t mask = (uncompressed_bytes > 0) ? ~(0xFFFFFFFFu << shift_bits) : 0;
       for (i = 0; i < outputsamples; i++) {
         int32_t sample = alac->outputsamples_buffer_a[i];
 
         if (uncompressed_bytes) {
-          uint32_t mask;
-          sample = sample << (uncompressed_bytes * 8);
-          mask = ~(0xFFFFFFFF << (uncompressed_bytes * 8));
+          sample = sample << shift_bits;
           sample |= alac->uncompressed_bytes_buffer_a[i] & mask;
         }
 
-        ((uint8_t *)outbuffer)[i * alac->numchannels * 3] = (sample) & 0xFF;
-        ((uint8_t *)outbuffer)[i * alac->numchannels * 3 + 1] = (sample >> 8) & 0xFF;
-        ((uint8_t *)outbuffer)[i * alac->numchannels * 3 + 2] = (sample >> 16) & 0xFF;
+        out[0] = (sample) & 0xFF;
+        out[1] = (sample >> 8) & 0xFF;
+        out[2] = (sample >> 16) & 0xFF;
+        out += out_step;
       }
       break;
     }

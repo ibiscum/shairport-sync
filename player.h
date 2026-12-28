@@ -607,6 +607,11 @@ typedef struct {
   int64_t reference_to_previous_frame_difference;
   uint64_t reference_to_previous_time_difference;
 
+#ifdef CONFIG_SOXR
+  int32_t *soxr_scratch_buffer;
+  size_t soxr_scratch_buffer_sample_capacity;
+#endif
+
   // debug variables
   int request_sent;
 

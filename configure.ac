@@ -1,7 +1,7 @@
 # Process this file with autoconf to produce a configure script.
 
 AC_PREREQ([2.50])
-AC_INIT([shairport-sync], [5.8.2-ibiscum.2], [4265913+mikebrady@users.noreply.github.com])
+AC_INIT([shairport-sync], [5.8.2-ibiscum.3], [4265913+mikebrady@users.noreply.github.com])
 : ${CFLAGS="-O3"}
 : ${CXXFLAGS="-O3"}
 AM_INIT_AUTOMAKE([subdir-objects])
@@ -68,19 +68,25 @@ AM_CONDITIONAL([BUILD_FOR_DARWIN], [test "x${with_os}" = xdarwin ])
 
 AC_ARG_WITH([pkg_config],[AS_HELP_STRING([--with-pkg-config],[use pkg-config to find libraries])],[],[with_pkg_config=yes])
 
+AC_DEFUN([SHAIRPORT_PKG_OR_LIB_CHECK], [
+if test "x${with_pkg_config}" = xyes ; then
+  PKG_CHECK_MODULES([$1], [$2], [$3], [$4])
+else
+  AC_CHECK_LIB([$5], [$6], [$7], [$4], [$8])
+fi
+])
+
 ##### The following check for the pthreads library doesn't put the compiler into the correct pthread mode
 ##### so we add the -pthread compilation flag in AMFLAGS in the Makefile.am as well.
 
 AC_CHECK_LIB([pthread],[pthread_create], , AC_MSG_ERROR(pthread library needed))
 AC_CHECK_LIB([m],[exp], , AC_MSG_ERROR(maths library needed))
 
-if  test "x${with_pkg_config}" = xyes ; then
-  PKG_CHECK_MODULES(
-      [popt], [popt],
-      [CFLAGS="${popt_CFLAGS} ${CFLAGS}" LIBS="${popt_LIBS} ${LIBS}"], AC_MSG_ERROR(libpopt needed))
-else
-  AC_CHECK_LIB([popt],[poptGetContext], , AC_MSG_ERROR(libpopt needed))
-fi
+SHAIRPORT_PKG_OR_LIB_CHECK(
+  [popt], [popt],
+  [CFLAGS="${popt_CFLAGS} ${CFLAGS}" LIBS="${popt_LIBS} ${LIBS}"], [AC_MSG_ERROR(libpopt needed)],
+  [popt], [poptGetContext], [], []
+)
 
 AC_ARG_WITH([dummy],[AS_HELP_STRING([--with-dummy],[include the dummy audio back end])])
 if test "x$with_dummy" = "xyes" ; then
@@ -131,17 +137,15 @@ AM_CONDITIONAL([USE_EXTERNAL_MDNS], [test "x$with_external_mdns" = "xyes" ])
 
 # Check if we want to create user/group (default to yes):
 
-AC_ARG_WITH([create-user-group],[AS_HELP_STRING([--with-create-user-group],[create user/group during a make install])], ,[with_with_create_user_group=yes])
-AM_CONDITIONAL([INSTALL_CREATE_USER_GROUP], [test "x$with_with_create_user_group" = "xyes"])
+AC_ARG_WITH([create-user-group],[AS_HELP_STRING([--with-create-user-group],[create user/group during a make install])], ,[with_create_user_group=yes])
+AM_CONDITIONAL([INSTALL_CREATE_USER_GROUP], [test "x$with_create_user_group" = "xyes"])
 
 # Add the libconfig package
-if  test "x${with_pkg_config}" = xyes ; then
-  PKG_CHECK_MODULES(
-      [libconfig], [libconfig],
-      [CFLAGS="${libconfig_CFLAGS} ${CFLAGS}" LIBS="${libconfig_LIBS} ${LIBS}"], AC_MSG_ERROR([libconfig library needed]))
-else
-  AC_CHECK_LIB([config],[config_init], , AC_MSG_ERROR([libconfig library needed]))
-fi
+SHAIRPORT_PKG_OR_LIB_CHECK(
+  [libconfig], [libconfig],
+  [CFLAGS="${libconfig_CFLAGS} ${CFLAGS}" LIBS="${libconfig_LIBS} ${LIBS}"], [AC_MSG_ERROR([libconfig library needed])],
+  [config], [config_init], [], []
+)
 
 AC_ARG_WITH([configfiles],[AS_HELP_STRING([--with-configfiles],[install configuration files during a make install])], ,[with_configfiles=yes])
 AM_CONDITIONAL([INSTALL_CONFIG_FILES], [test "x$with_configfiles" = "xyes"])
@@ -164,14 +168,11 @@ AM_CONDITIONAL([USE_CUSTOMPIDDIR], [ test "x${with_piddir}" != "x" ])
 AC_ARG_WITH(libdaemon,[AS_HELP_STRING([--with-libdaemon],[include support for daemonising in non-systemd systems])])
 if test "x$with_libdaemon" = "xyes"; then
 	AC_DEFINE([CONFIG_LIBDAEMON], 1, [Include libdaemon for daemonising in non-systemd systems])
-	if  test "x${with_pkg_config}" = xyes ; then
-		PKG_CHECK_MODULES(
-				[DAEMON], [libdaemon],
-				[LIBS="${DAEMON_LIBS} ${LIBS}"],
-				[AC_MSG_ERROR(the libdaemon library has been selected but is missing -- libdaemon-dev suggested!)])
-	else
-		AC_CHECK_LIB([daemon],[daemon_fork], , AC_MSG_ERROR(the libdaemon library has been selected but is missing -- libdaemon-dev suggested!))
-	fi
+	SHAIRPORT_PKG_OR_LIB_CHECK(
+	  [DAEMON], [libdaemon],
+	  [LIBS="${DAEMON_LIBS} ${LIBS}"], [AC_MSG_ERROR(the libdaemon library has been selected but is missing -- libdaemon-dev suggested!)],
+	  [daemon], [daemon_fork], [], []
+	)
 fi
 AM_CONDITIONAL([USE_LIBDAEMON], [test "x$with_libdaemon" = "xyes"])
 
@@ -237,6 +238,9 @@ AC_ARG_WITH(metadata_pipe,[AS_HELP_STRING([--with-metadata-pipe],[include suppor
 
 # Look for metadata_multicast flag and resolve it further down the script
 AC_ARG_WITH(metadata_multicast,[AS_HELP_STRING([--with-metadata-multicast],[include support for metadata multicasting])])
+
+# Look for AirPlay 2 flag
+AC_ARG_WITH(airplay-2, [AS_HELP_STRING([--with-airplay-2],[Build for AirPlay 2])])
 
 # What follows is a bit messy, because if the relevant library is requested, a compiler flag is defined, a file is included in the compilation
 # and the relevant link files are added.
@@ -330,9 +334,9 @@ if test "x$with_pipewire" = "xyes" ; then
     PKG_CHECK_MODULES(
       PIPEWIRE, libpipewire-0.3 >= 1.0.5,
       [CFLAGS="${PIPEWIRE_CFLAGS} ${CFLAGS} -Wno-missing-field-initializers" LIBS="${PIPEWIRE_LIBS} ${LIBS}"],
-      [AC_MSG_ERROR(Pipewire support requires libpipewire-0.3 version 1.0.5 or later -- libpipewire-0.3-dev suggested!)])
+      [AC_MSG_ERROR(PipeWire support requires libpipewire-0.3 version 1.0.5 or later -- libpipewire-0.3-dev suggested!)])
   else
-    AC_CHECK_LIB([pipewire], [pw_stream_queue_buffer], , AC_MSG_ERROR(Pipewire support requires libpipewire-0.3 version 1.1.0 or later -- libpipewire-0.3-dev suggested!))
+    AC_CHECK_LIB([pipewire], [pw_stream_queue_buffer], , AC_MSG_ERROR(PipeWire support requires libpipewire-0.3 version 1.0.5 or later -- libpipewire-0.3-dev suggested!))
   fi
 fi
 AM_CONDITIONAL([USE_PIPEWIRE], [test "x$with_pipewire" = "xyes"])
@@ -388,13 +392,20 @@ AC_ARG_WITH(mpris-test-client, [AS_HELP_STRING([--with-mpris-test-client],[compi
 AM_CONDITIONAL([USE_MPRIS_CLIENT], [test "x$with_mpris_test_client" = "xyes"])
 
 if test "x$with_mpris_test_client" = "xyes" || test "x$with_dbus_test_client" = "xyes" || test "x$with_mpris_interface" = "xyes" || test "x$with_dbus_interface" = "xyes" ; then
+  REQUESTED_GLIB_DBUS_STACK=1
+fi
+
+if test "x$REQUESTED_GLIB_DBUS_STACK" = "x1" ; then
   PKG_CHECK_MODULES([glib_core], [glib-2.0 >= 2.30.0],,
     [AC_MSG_ERROR([the glib-2.0 package is required -- libglib2.0-dev suggested!])])
   PKG_CHECK_MODULES([glib], [gio-unix-2.0 >= 2.30.0],,
     [AC_MSG_ERROR([the gio-unix-2.0 package is required -- libglib2.0-dev suggested!])])
 fi
 
-AM_CONDITIONAL([ADD_DBUS_SUPPORT], [test "x$with_mpris_interface" = "xyes" || test "x$with_dbus_interface" = "xyes"])
+if test "x$with_mpris_interface" = "xyes" || test "x$with_dbus_interface" = "xyes" ; then
+  REQUESTED_DBUS_STACK=1
+fi
+AM_CONDITIONAL([ADD_DBUS_SUPPORT], [test "x$REQUESTED_DBUS_STACK" = "x1"])
 
 # Look for mqtt flag
 AC_ARG_WITH(mqtt-client, [AS_HELP_STRING([--with-mqtt-client],[include a client for MQTT -- the Message Queuing Telemetry Transport protocol])])
@@ -452,8 +463,12 @@ if test "x$with_metadata" = "xyes" ; then
   DEFAULT_INCLUDE_PIPE_METADATA=1
 fi
 
-AC_MSG_CHECKING(if the metadata pipe should be included)
 if test "x$DEFAULT_INCLUDE_PIPE_METADATA" = "x1" || test "x$with_metadata_pipe" = "xyes" ; then
+  REQUESTED_PIPE_METADATA_SUPPORT=1
+fi
+
+AC_MSG_CHECKING(if the metadata pipe should be included)
+if test "x$REQUESTED_PIPE_METADATA_SUPPORT" = "x1" ; then
   AC_MSG_RESULT(yes)
   if test "x$with_airplay_2" = "xyes" ; then
     REQUESTED_METADATA_HUB_FOR_METADATA_PIPE_IN_AIRPLAY_2=1
@@ -462,7 +477,7 @@ if test "x$DEFAULT_INCLUDE_PIPE_METADATA" = "x1" || test "x$with_metadata_pipe" 
 else
   AC_MSG_RESULT(no)
 fi
-AM_CONDITIONAL([USE_METADATA_PIPE], [test "x$DEFAULT_INCLUDE_PIPE_METADATA" = "x1" || test "x$with_metadata_pipe" = "xyes"])
+AM_CONDITIONAL([USE_METADATA_PIPE], [test "x$REQUESTED_PIPE_METADATA_SUPPORT" = "x1"])
 
 
 AC_MSG_CHECKING(if the metadata hub is needed)
@@ -480,8 +495,6 @@ if test "x$with_metadata_multicast" = "xyes" ; then
 fi
 AM_CONDITIONAL([USE_METADATA_MULTICAST], [test "x$with_metadata_multicast" = "xyes"])
 
-# Look for AirPlay 2 flag
-AC_ARG_WITH(airplay-2, [AS_HELP_STRING([--with-airplay-2],[Build for AirPlay 2])])
 if test "x$with_airplay_2" = "xyes" ; then
   using_ffmpeg=true
   AC_DEFINE([CONFIG_AIRPLAY_2], 1, [Build for AirPlay 2])
@@ -509,7 +522,7 @@ if test "x$with_airplay_2" = "xyes" ; then
     [AC_CHECK_LIB(
       [gcrypt], [gcry_control],
       [],
-      [AC_MSG_ERROR([Airplay 2 support requires libgcrypt -- libgcrypt-dev suggested])]
+      [AC_MSG_ERROR([AirPlay 2 support requires libgcrypt -- libgcrypt-dev suggested])]
     )
   ])
   # uuid_generate is part of libSystem on macOS, so accept it without -luuid

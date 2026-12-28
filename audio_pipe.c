@@ -37,6 +37,7 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "utilities/network_utilities.h"
@@ -44,9 +45,40 @@
 static int fd = -1;
 static int warned = 0;
 static unsigned int bytes_per_frame = 0;
+static uint64_t next_pipe_open_attempt_time = 0;
 
 char *pipename = NULL;
 char *default_pipe_name = "/tmp/shairport-sync-audio";
+
+static uint64_t monotonic_now_ns(void)
+{
+  struct timespec ts;
+  if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0)
+    return (((uint64_t)ts.tv_sec) * UINT64_C(1000000000)) + (uint64_t)ts.tv_nsec;
+  return 0;
+}
+
+static void set_pipe_nonblocking(int pipe_fd)
+{
+  int flags = fcntl(pipe_fd, F_GETFL);
+  if (flags == -1)
+  {
+    char errorstring[1024];
+    strerror_r(errno, (char *)errorstring, sizeof(errorstring));
+    debug(1, "audio_pipe: could not get flags for \"%s\": %s.", pipename, (char *)errorstring);
+    return;
+  }
+  if ((flags & O_NONBLOCK) == 0)
+  {
+    if (fcntl(pipe_fd, F_SETFL, flags | O_NONBLOCK) == -1)
+    {
+      char errorstring[1024];
+      strerror_r(errno, (char *)errorstring, sizeof(errorstring));
+      debug(1, "audio_pipe: could not set O_NONBLOCK for \"%s\": %s.", pipename,
+            (char *)errorstring);
+    }
+  }
+}
 
 static int prepare()
 {
@@ -57,6 +89,8 @@ static int prepare()
   // open for reading."
 
   fd = try_to_open_pipe_for_writing(pipename);
+  if (fd >= 0)
+    set_pipe_nonblocking(fd);
   // we check that it's not a "real" error. From the "man 2 open" page:
   // "ENXIO  O_NONBLOCK | O_WRONLY is set, the named file is a FIFO, and no process has the FIFO
   // open for reading." Which is okay.
@@ -77,6 +111,7 @@ static int play(void *buf, int samples, __attribute__((unused)) int sample_type,
                 __attribute__((unused)) uint32_t timestamp,
                 __attribute__((unused)) uint64_t playtime)
 {
+  const uint64_t pipe_open_retry_interval_ns = 100000000;
   if (samples < 0)
     return -EINVAL;
   if ((samples > 0) && (buf == NULL))
@@ -88,14 +123,28 @@ static int play(void *buf, int samples, __attribute__((unused)) int sample_type,
   }
 
   // if the file is not open, try to open it.
-  char errorstring[1024];
   if (fd == -1)
   {
-    fd = try_to_open_pipe_for_writing(pipename);
+    uint64_t now = monotonic_now_ns();
+    if (now >= next_pipe_open_attempt_time)
+    {
+      fd = try_to_open_pipe_for_writing(pipename);
+      if (fd >= 0)
+      {
+        set_pipe_nonblocking(fd);
+        next_pipe_open_attempt_time = 0;
+      }
+      else
+      {
+        next_pipe_open_attempt_time = now + pipe_open_retry_interval_ns;
+      }
+    }
   }
   // if it's got a reader, write to it.
   if (fd >= 0)
   {
+    if (((size_t)samples != 0) && (bytes_per_frame > (SIZE_MAX / (size_t)samples)))
+      return -EINVAL;
     size_t bytes_to_write = (size_t)samples * bytes_per_frame;
     size_t total_written = 0;
     while (total_written < bytes_to_write)
@@ -105,9 +154,18 @@ static int play(void *buf, int samples, __attribute__((unused)) int sample_type,
       {
         total_written += (size_t)rc;
       }
-      else if ((rc < 0) && ((errno == EINTR) || (errno == EAGAIN)))
+      else if ((rc < 0) && (errno == EINTR))
       {
         continue;
+      }
+      else if ((rc < 0) && ((errno == EAGAIN) || (errno == EWOULDBLOCK)))
+      {
+        if (warned == 0)
+        {
+          debug(2, "audio_pipe: pipe \"%s\" is congested; dropping current audio block.", pipename);
+          warned = 1;
+        }
+        return -EAGAIN;
       }
       else if ((rc < 0) && (errno == EPIPE))
       {
@@ -119,7 +177,8 @@ static int play(void *buf, int samples, __attribute__((unused)) int sample_type,
       {
         if ((rc < 0) && (warned == 0))
         {
-          strerror_r(errno, (char *)errorstring, 1024);
+          char errorstring[1024];
+          strerror_r(errno, (char *)errorstring, sizeof(errorstring));
           debug(1, "error %d writing to the pipe named \"%s\": \"%s\".", errno, pipename,
                 errorstring);
           warned = 1;
@@ -127,6 +186,7 @@ static int play(void *buf, int samples, __attribute__((unused)) int sample_type,
         return -1;
       }
     }
+    warned = 0;
   }
   return 0;
 }
@@ -188,7 +248,11 @@ static int init(int argc, char **argv)
   return 0;
 }
 
-static void deinit(void) { safe_socket_close(&fd); }
+static void deinit(void)
+{
+  safe_socket_close(&fd);
+  next_pipe_open_attempt_time = 0;
+}
 
 static void help(void)
 {

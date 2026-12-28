@@ -75,6 +75,26 @@ typedef struct Nvll nvll;
 
 static pthread_mutex_t gradients_mutex = PTHREAD_MUTEX_INITIALIZER;
 
+#if defined(__GNUC__) || defined(__clang__)
+extern int debug_level(void) __attribute__((weak));
+#endif
+
+static int debug_level_at_least(int level) {
+#if defined(__GNUC__) || defined(__clang__)
+  if (debug_level != NULL)
+    return debug_level() >= level;
+#endif
+  return 1;
+}
+
+static void set_resend_send_timeout(int socket_fd, const char *socket_description) {
+  struct timeval timeout;
+  timeout.tv_sec = 0;
+  timeout.tv_usec = 100000;
+  if (setsockopt(socket_fd, SOL_SOCKET, SO_SNDTIMEO, (char *)&timeout, sizeof(timeout)) < 0)
+    debug(1, "Can't set timeout on %s.", socket_description);
+}
+
 /*
       char obf[4096];
       char *obfp = obf;
@@ -218,29 +238,31 @@ void *rtp_audio_receiver(void *arg) {
   while (1) {
     nread = recv(conn->audio_socket, packet, sizeof(packet), 0);
 
-    uint64_t local_time_now_ns = get_absolute_time_in_ns();
-    if (time_of_previous_packet_ns) {
-      float time_interval_us = (local_time_now_ns - time_of_previous_packet_ns) * 0.001;
-      time_of_previous_packet_ns = local_time_now_ns;
-      if (time_interval_us > longest_packet_time_interval_us)
-        longest_packet_time_interval_us = time_interval_us;
-      stat_n += 1;
-      float stat_delta = time_interval_us - stat_mean;
-      stat_mean += stat_delta / stat_n;
-      stat_M2 += stat_delta * (time_interval_us - stat_mean);
-      if ((stat_n != 1) && (stat_n % 2500 == 0)) {
-        debug(2,
-              "Packet reception interval stats: mean, standard deviation and max for the last "
-              "2,500 packets in microseconds: %10.1f, %10.1f, %10.1f.",
-              stat_mean, sqrtf(stat_M2 / (stat_n - 1)), longest_packet_time_interval_us);
-        stat_n = 0;
-        stat_mean = 0.0;
-        stat_M2 = 0.0;
-        time_of_previous_packet_ns = 0;
-        longest_packet_time_interval_us = 0.0;
+    if (debug_level_at_least(2)) {
+      uint64_t local_time_now_ns = get_absolute_time_in_ns();
+      if (time_of_previous_packet_ns) {
+        float time_interval_us = (local_time_now_ns - time_of_previous_packet_ns) * 0.001;
+        time_of_previous_packet_ns = local_time_now_ns;
+        if (time_interval_us > longest_packet_time_interval_us)
+          longest_packet_time_interval_us = time_interval_us;
+        stat_n += 1;
+        float stat_delta = time_interval_us - stat_mean;
+        stat_mean += stat_delta / stat_n;
+        stat_M2 += stat_delta * (time_interval_us - stat_mean);
+        if ((stat_n != 1) && (stat_n % 2500 == 0)) {
+          debug(2,
+                "Packet reception interval stats: mean, standard deviation and max for the last "
+                "2,500 packets in microseconds: %10.1f, %10.1f, %10.1f.",
+                stat_mean, sqrtf(stat_M2 / (stat_n - 1)), longest_packet_time_interval_us);
+          stat_n = 0;
+          stat_mean = 0.0;
+          stat_M2 = 0.0;
+          time_of_previous_packet_ns = 0;
+          longest_packet_time_interval_us = 0.0;
+        }
+      } else {
+        time_of_previous_packet_ns = local_time_now_ns;
       }
-    } else {
-      time_of_previous_packet_ns = local_time_now_ns;
     }
 
     if (nread >= 0) {
@@ -1132,6 +1154,7 @@ void rtp_setup(SOCKADDR *local, SOCKADDR *remote, uint16_t cport, uint16_t tport
 
     conn->local_control_port = bind_UDP_port(conn->connection_ip_family, conn->self_ip_string,
                                              conn->self_scope_id, &conn->control_socket);
+    set_resend_send_timeout(conn->control_socket, "resend request socket");
     conn->local_timing_port = bind_UDP_port(conn->connection_ip_family, conn->self_ip_string,
                                             conn->self_scope_id, &conn->timing_socket);
     conn->local_audio_port = bind_UDP_port(conn->connection_ip_family, conn->self_ip_string,
@@ -1253,25 +1276,14 @@ void rtp_request_resend(seq_t first, uint32_t count, rtsp_conn_info *conn) {
          resend_error_backoff_time)) {
       if ((config.diagnostic_drop_packet_fraction == 0.0) ||
           (drand48() > config.diagnostic_drop_packet_fraction)) {
-        // put a time limit on the sendto
-
-        struct timeval timeout;
-        timeout.tv_sec = 0;
-        timeout.tv_usec = 100000;
         int response;
 #ifdef CONFIG_AIRPLAY_2
         if (conn->airplay_type == ap_2) {
-          if (setsockopt(conn->ap2_control_socket, SOL_SOCKET, SO_SNDTIMEO, (char *)&timeout,
-                         sizeof(timeout)) < 0)
-            debug(1, "Can't set timeout on resend request socket.");
           response = sendto(conn->ap2_control_socket, req, sizeof(req), 0,
                             (struct sockaddr *)&conn->ap2_remote_control_socket_addr,
                             conn->ap2_remote_control_socket_addr_length);
         } else {
 #endif
-          if (setsockopt(conn->control_socket, SOL_SOCKET, SO_SNDTIMEO, (char *)&timeout,
-                         sizeof(timeout)) < 0)
-            debug(1, "Can't set timeout on resend request socket.");
           socklen_t msgsize = sizeof(struct sockaddr_in);
 #ifdef AF_INET6
           if (conn->rtp_client_control_socket.SAFAMILY == AF_INET6) {
@@ -1776,6 +1788,7 @@ void *rtp_ap2_control_receiver(void *arg) {
   uint8_t packet[4096];
   ssize_t nread;
   int keep_going = 1;
+  set_resend_send_timeout(conn->ap2_control_socket, "AP2 resend request socket");
   uint64_t start_time = get_absolute_time_in_ns();
   uint64_t packet_number = 0;
   while (keep_going) {
@@ -1899,14 +1912,16 @@ void *rtp_ap2_control_receiver(void *arg) {
               decipher_player_put_packet(packet + 6, nread - 6, conn);
               break;
             default: {
-              char *packet_in_hex_cstring =
-                  debug_malloc_hex_cstring(packet, nread); // remember to free this afterwards
-              debug(1,
-                    "AP2 Control Receiver Packet of first byte 0x%02X, type 0x%02X length %zd "
-                    "received: "
-                    "\"%s\".",
-                    packet[0], packet[1], nread, packet_in_hex_cstring);
-              free(packet_in_hex_cstring);
+              if (debug_level_at_least(1)) {
+                char *packet_in_hex_cstring =
+                    debug_malloc_hex_cstring(packet, nread); // remember to free this afterwards
+                debug(1,
+                      "AP2 Control Receiver Packet of first byte 0x%02X, type 0x%02X length %zd "
+                      "received: "
+                      "\"%s\".",
+                      packet[0], packet[1], nread, packet_in_hex_cstring);
+                free(packet_in_hex_cstring);
+              }
             } break;
             }
           } else {

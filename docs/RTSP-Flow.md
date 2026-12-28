@@ -163,6 +163,100 @@ flowchart TD
   I --> J[Ready for anchor/rate and media flow]
 ```
 
+## Troubleshooting Session Switching (AirPlay 2)
+
+When switching playback between Apple devices (for example iPhone ↔ Mac), the AP2 path preempts the current session by design:
+
+- In AP2 setup, `get_play_lock(conn, 1)` is used in [handle_setup_2](https://github.com/ibiscum/shairport-sync/blob/master/rtsp.c#L2719), so interruption is forced on.
+- In AP2 builds, AP1-compat `ANNOUNCE` also uses `get_play_lock(conn, 1)` in [handle_announce](https://github.com/ibiscum/shairport-sync/blob/master/rtsp.c#L3629).
+- Therefore, `sessioncontrol.allow_session_interruption` only affects Classic AirPlay behavior (non-AP2 paths).
+
+### AP2 handoff troubleshooting state diagram
+
+```mermaid
+stateDiagram-v2
+    [*] --> SessionA_Playing: principal_conn = A
+    SessionA_Playing --> SwitchRequested: Device B sends AP2 SETUP
+    SwitchRequested --> LockAttempt: get_play_lock(connB, 1)
+
+    LockAttempt --> PreemptingA: principal_conn A asked to relinquish
+    PreemptingA --> SessionB_Setup: terminate/cleanup A
+    SessionB_Setup --> SessionB_Playing: phase-2 streams setup + play start
+
+    LockAttempt --> SetupRejected453: no play lock on streams phase
+    LockAttempt --> AnnounceRejected453: duplicate/invalid ANNOUNCE path
+    LockAttempt --> AuthRejected401_470: auth/access failure
+    SetupRejected453 --> SenderPopupFailed
+    AnnounceRejected453 --> SenderPopupFailed
+    AuthRejected401_470 --> SenderPopupFailed
+    SenderPopupFailed --> [*]
+```
+
+### Expected healthy handoff log pattern
+
+For a successful switch, logs should show this sequence:
+
+1. New connection accepted (e.g. `AP2 PTP connection from ...`).
+2. Existing `principal_conn` requested to relinquish.
+3. New connection acquires play lock (`PTP AP2 setup -- play lock acquired.`).
+4. Previous connection is terminated/cleaned up.
+5. New stream setup opens ports and starts playback.
+
+#### Detailed successful AP2 handoff sequence
+
+```mermaid
+sequenceDiagram
+    participant A as Current Sender (Device A)
+    participant B as New Sender (Device B)
+    participant RTSP as rtsp.c
+    participant Lock as principal_conn / get_play_lock
+    participant Player as player.c
+    participant RTP as rtp.c
+
+    Note over A,RTSP: A is playing (principal_conn = A)
+    B->>RTSP: AP2 SETUP phase 1
+    RTSP->>Lock: get_play_lock(connB, 1)
+    Lock->>RTSP: request A relinquish lock
+    RTSP->>Player: player_stop(A)
+    RTSP->>RTP: terminate A transport/control/event paths
+    RTSP->>RTSP: close/cleanup connection A
+    Lock->>RTSP: principal_conn = B (acquired)
+    RTSP-->>B: SETUP phase 1 response (200)
+
+    B->>RTSP: AP2 SETUP phase 2 (streams)
+    RTSP->>RTP: open control/audio/event ports for B
+    RTSP->>Player: player_play(B)
+    RTSP-->>B: SETUP phase 2 response (200)
+
+    B->>RTSP: SETRATEANCHORI / start
+    RTSP->>Player: transition to active playback
+    RTSP-->>B: 200 OK
+    Note over B,RTSP: Handoff complete (principal_conn = B)
+```
+
+Relevant functions:
+- [get_play_lock](https://github.com/ibiscum/shairport-sync/blob/master/rtsp.c#L388)
+- [rtsp_conversation_thread_cleanup_function](https://github.com/ibiscum/shairport-sync/blob/master/rtsp.c#L4213)
+
+### Failure signatures to look for
+
+If a sender reports “connection failed”, check for RTSP failures around the event timestamp:
+
+- `could not become principal conn` with response `453`
+- `streams SETUP received, but this connection does not have the play lock` (`453`)
+- `ANNOUNCE -- a second announce has been received` (`453`)
+- auth-related `401` / `470`
+
+These are emitted from setup/announce handlers in [rtsp.c](https://github.com/ibiscum/shairport-sync/blob/master/rtsp.c).
+
+### Quick capture procedure (systemd installs)
+
+1. Temporarily run Shairport Sync with verbose logging (`-vv`).
+2. Reproduce one switch failure immediately (e.g. iPhone → Mac).
+3. Extract logs only for that short window and inspect for the signatures above.
+
+Tip: include the sender-side popup time (HH:MM:SS) so RTSP events can be matched precisely.
+
 ## Practical Reading Order
 
 1. [rtsp_listen_loop](https://github.com/ibiscum/shairport-sync/blob/master/rtsp.c#L4588)

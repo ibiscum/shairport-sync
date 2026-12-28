@@ -25,6 +25,14 @@ typedef struct {
   const simple_command_t command;
 } command_translator_t;
 
+typedef struct {
+  const char *sensor_key;
+  const char *sensor_name;
+  const char *icon;
+  int is_binary_sensor;
+  int is_volume_sensor;
+} mqtt_sensor_descriptor_t;
+
 #include "metadata/core.h"
 #include "metadata/pc_queue.h"
 
@@ -44,6 +52,49 @@ static int connected = 0;
 static int mqtt_lib_initialised = 0;
 static int metadata_mqtt_queue_initialised = 0;
 static pthread_mutex_t mqtt_state_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+static const command_translator_t mqtt_commands[] = {
+    {"command", rcsc_command},
+    {"beginff", rcsc_fast_forward},
+    {"beginrew", rcsc_rewind},
+    {"nextitem", rcsc_next_item},
+    {"previtem", rcsc_previous_item},
+    {"pause", rcsc_pause},
+    {"playpause", rcsc_play_pause},
+    {"play", rcsc_play},
+    {"stop", rcsc_stop},
+    {"shuffle_songs", rcsc_toggle_shuffle},
+    {"volumedown", rcsc_volume_down},
+    {"volumeup", rcsc_volume_up},
+    {"disconnect", rcsc_disconnect},
+#ifdef CONFIG_DACP_CLIENT
+    {"playresume", rcsc_play_resume},
+    {"mutetoggle", rcsc_mute_toggle},
+    {"queue_next", rcsc_queue_next},
+#endif
+    {NULL, rcsc_not_a_command},
+};
+
+static const mqtt_sensor_descriptor_t mqtt_sensors[] = {
+    {"artist", "Artist", "mdi:account-music", 0, 0},
+    {"album", "Album", "mdi:album", 0, 0},
+    {"title", "Title", "mdi:music", 0, 0},
+    {"genre", "Genre", "mdi:music-box-multiple", 0, 0},
+    {"format", "Format", "mdi:file", 0, 0},
+    {"output_format", "Output Format", "mdi:file", 0, 0},
+    {"output_frame_rate", "Output Frame Rate", "mdi:file-chart", 0, 0},
+    {"track_id", "Track ID", "mdi:identifier", 0, 0},
+    {"client_ip", "Client IP", "mdi:ip", 0, 0},
+    {"client_mac_address", "Client MAC Address", "mdi:hexadecimal", 0, 0},
+    {"client_name", "Client Name", "mdi:cellphone-text", 0, 0},
+    {"client_model", "Client Model", "mdi:cellphone-text", 0, 0},
+    {"client_device_id", "Client Device ID", "mdi:hexadecimal", 0, 0},
+    {"server_ip", "Server IP", "mdi:ip-network", 0, 0},
+    {"volume", "Volume", "mdi:volume-high", 0, 1},
+    {"active", "Active Session", "mdi:play-box-multiple", 1, 0},
+    {"playing", "Playing", "mdi:play-box-multiple-outline", 1, 0},
+    {NULL, NULL, NULL, 0, 0},
+};
 
 static void send_autodiscovery_messages(struct mosquitto *mosq);
 static void metadata_mqtt_close(void);
@@ -124,51 +175,26 @@ static void on_message(__attribute__((unused)) struct mosquitto *mosq,
 
   debug(2, "[MQTT]: received Message on topic %s: %s\n", msg->topic, command);
 
-  // All recognized commands
-  command_translator_t commands[] = {
-      {"command", rcsc_command},
-      {"beginff", rcsc_fast_forward},
-      {"beginrew", rcsc_rewind},
-      {"nextitem", rcsc_next_item},
-      {"previtem", rcsc_previous_item},
-      {"pause", rcsc_pause},
-      {"playpause", rcsc_play_pause},
-      {"play", rcsc_play},
-      {"stop", rcsc_stop},
-      {"shuffle_songs", rcsc_toggle_shuffle},
-      {"volumedown", rcsc_volume_down},
-      {"volumeup", rcsc_volume_up},
-      {"disconnect", rcsc_disconnect},
-
-// these are only implemented in the DACP client, not in AirPlay 2
-#ifdef CONFIG_DACP_CLIENT
-      {"playresume", rcsc_play_resume},
-      {"mutetoggle", rcsc_mute_toggle},
-      {"queue_next", rcsc_queue_next},
-#endif
-      {NULL, rcsc_not_a_command},
-  };
-
   int it = 0;
   int found = 0;
-  while ((commands[it].name != NULL) && (found == 0)) {
-    size_t name_len = strlen(commands[it].name);
-    found = (strncmp(command, commands[it].name, name_len) == 0) &&
+  while ((mqtt_commands[it].name != NULL) && (found == 0)) {
+    size_t name_len = strlen(mqtt_commands[it].name);
+    found = (strncmp(command, mqtt_commands[it].name, name_len) == 0) &&
             ((command[name_len] == '\0') || isspace((unsigned char)command[name_len]));
     if (found == 0)
       it++;
   }
-  if (commands[it].name != NULL) {
-    debug(2, "[MQTT]: Received Recognized Command: %s\n", commands[it].name);
+  if (mqtt_commands[it].name != NULL) {
+    debug(2, "[MQTT]: Received Recognized Command: %s\n", mqtt_commands[it].name);
   }
   // send command
-  switch (commands[it].command) {
+  switch (mqtt_commands[it].command) {
 #ifdef CONFIG_DACP_CLIENT
   case rcsc_queue_next: {
     // payload is "queue_next <track_id>", where <track_id> is the hex track_id
     // string as published by shairport-sync itself (see the "mper"/"track_id" handling
     // above), e.g. "queue_next 1A2B3C4D5E6F7"
-    char *track_id = command + strlen(commands[it].name);
+    char *track_id = command + strlen(mqtt_commands[it].name);
     while (*track_id == ' ' || *track_id == '\t')
       track_id++;
     size_t track_id_len = strlen(track_id);
@@ -186,14 +212,14 @@ static void on_message(__attribute__((unused)) struct mosquitto *mosq,
   } break;
 #endif
   default:
-    if (commands[it].name != NULL) {
-      debug(2, "[MQTT]: Calling Remote Command: %s\n", commands[it].name);
-      remote_simple_command(commands[it].command);
+    if (mqtt_commands[it].name != NULL) {
+      debug(2, "[MQTT]: Calling Remote Command: %s\n", mqtt_commands[it].name);
+      remote_simple_command(mqtt_commands[it].command);
     }
     break;
   }
 
-  if (commands[it].name == NULL)
+  if (mqtt_commands[it].name == NULL)
     debug(2, "[MQTT]: Unrecognised command payload ignored: %s", command);
 
   free(payload);
@@ -218,9 +244,24 @@ static void on_connect(struct mosquitto *mosq, __attribute__((unused)) void *use
 
   // subscribe if requested
   if (config.mqtt_enable_remote && config.mqtt_topic) {
-    char remotetopic[strlen(config.mqtt_topic) + 8];
-    snprintf(remotetopic, strlen(config.mqtt_topic) + 8, "%s/remote", config.mqtt_topic);
+    const size_t topic_len = strlen(config.mqtt_topic);
+    const size_t suffix_len = strlen("/remote");
+    const size_t remote_topic_len = topic_len + suffix_len + 1;
+    char remote_topic_stack[256];
+    char *remotetopic = remote_topic_stack;
+    int remotetopic_on_heap = 0;
+    if (remote_topic_len > sizeof(remote_topic_stack)) {
+      remotetopic = malloc(remote_topic_len);
+      if (remotetopic == NULL) {
+        warn("[MQTT]: failed to allocate remote topic buffer");
+        return;
+      }
+      remotetopic_on_heap = 1;
+    }
+    snprintf(remotetopic, remote_topic_len, "%s/remote", config.mqtt_topic);
     mosquitto_subscribe(mosq, NULL, remotetopic, 0);
+    if (remotetopic_on_heap != 0)
+      free(remotetopic);
   }
 
   // send autodiscovery messages if enabled
@@ -268,75 +309,16 @@ static void send_autodiscovery_messages(struct mosquitto *mosq) {
            "}",
            device_id, device_name, model_friendly, sw_version, manufacturer);
 
-  // when adding sensors here, be sure to also update sensor_names and icons below!
-  const char *sensors[] = {"artist",
-                           "album",
-                           "title",
-                           "genre",
-                           "format",
-                           "output_format",
-                           "output_frame_rate",
-                           "track_id",
-                           "client_ip",
-                           "client_mac_address",
-                           "client_name",
-                           "client_model",
-                           "client_device_id",
-                           "server_ip",
-                           "volume",
-                           "active",
-                           "playing",
-                           NULL};
-
-  const char *sensor_names[] = {"Artist",
-                                "Album",
-                                "Title",
-                                "Genre",
-                                "Format",
-                                "Output Format",
-                                "Output Frame Rate",
-                                "Track ID",
-                                "Client IP",
-                                "Client MAC Address",
-                                "Client Name",
-                                "Client Model",
-                                "Client Device ID",
-                                "Server IP",
-                                "Volume",
-                                "Active Session",
-                                "Playing"};
-
-  const char *icons[] = {
-      "mdi:account-music",            // artist
-      "mdi:album",                    // album
-      "mdi:music",                    // title
-      "mdi:music-box-multiple",       // genre
-      "mdi:file",                     // format
-      "mdi:file",                     // output format
-      "mdi:file-chart",               // output frame rate
-      "mdi:identifier",               // track ID
-      "mdi:ip",                       // client IP
-      "mdi:hexadecimal",              // client MAC address
-      "mdi:cellphone-text",           // client name
-      "mdi:cellphone-text",           // client model
-      "mdi:hexadecimal",              // client device ID
-      "mdi:ip-network",               // server IP
-      "mdi:volume-high",              // volume
-      "mdi:play-box-multiple",        // active
-      "mdi:play-box-multiple-outline" // playing
-  };
-
-  for (int i = 0; sensors[i] != NULL; i++) {
-    bool is_binary_sensor =
-        (strcmp(sensors[i], "active") == 0 || strcmp(sensors[i], "playing") == 0);
-    bool is_volume_sensor = strcmp(sensors[i], "volume") == 0;
+  for (int i = 0; mqtt_sensors[i].sensor_key != NULL; i++) {
+    bool is_binary_sensor = mqtt_sensors[i].is_binary_sensor != 0;
+    bool is_volume_sensor = mqtt_sensors[i].is_volume_sensor != 0;
 
     const char *entity_type = is_binary_sensor ? "binary_sensor" : "sensor";
 
     snprintf(topic, sizeof(topic), "%s/%s/%s_%s/%s/config", autodiscovery_prefix, entity_type,
-             model, device_id_no_colons, sensors[i]);
+             model, device_id_no_colons, mqtt_sensors[i].sensor_key);
 
-    snprintf(id_string, sizeof(id_string), "%s_%s_%s", model, device_name, sensors[i]);
+    snprintf(id_string, sizeof(id_string), "%s_%s_%s", model, device_name, mqtt_sensors[i].sensor_key);
 
     snprintf(
         payload, sizeof(payload),
@@ -352,9 +334,9 @@ static void send_autodiscovery_messages(struct mosquitto *mosq) {
         "\"default_entity_id\": \"%s.%s\","
         "%s%s%s"
         "}",
-        sensor_names[i],               // name
-        config.mqtt_topic, sensors[i], // state_topic
-        icons[i],                      // icon
+        mqtt_sensors[i].sensor_name,                  // name
+        config.mqtt_topic, mqtt_sensors[i].sensor_key, // state_topic
+        mqtt_sensors[i].icon,                         // icon
         id_string,                     // unique_id
         id_string,                     // object_id
         entity_type, id_string,        // default_entity_id
@@ -391,9 +373,21 @@ void mqtt_publish(const char *topic, const char *data_in, uint32_t length_in) {
     return;
   }
 
-  char fulltopic[strlen(config.mqtt_topic) + strlen(topic) + 3];
-  snprintf(fulltopic, strlen(config.mqtt_topic) + strlen(topic) + 2, "%s/%s", config.mqtt_topic,
-           topic);
+  const size_t base_topic_len = strlen(config.mqtt_topic);
+  const size_t subtopic_len = strlen(topic);
+  const size_t fulltopic_len = base_topic_len + subtopic_len + 2;
+  char fulltopic_stack[512];
+  char *fulltopic = fulltopic_stack;
+  int fulltopic_on_heap = 0;
+  if (fulltopic_len > sizeof(fulltopic_stack)) {
+    fulltopic = malloc(fulltopic_len);
+    if (fulltopic == NULL) {
+      warn("[MQTT]: Publish failed: topic allocation failed");
+      return;
+    }
+    fulltopic_on_heap = 1;
+  }
+  snprintf(fulltopic, fulltopic_len, "%s/%s", config.mqtt_topic, topic);
   debug(2, "[MQTT]: publishing under %s", fulltopic);
 
   int rc;
@@ -408,6 +402,8 @@ void mqtt_publish(const char *topic, const char *data_in, uint32_t length_in) {
       break;
     }
   }
+  if (fulltopic_on_heap != 0)
+    free(fulltopic);
 }
 
 // handler for incoming metadata

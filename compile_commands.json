@@ -1,0 +1,42 @@
+[
+  {
+    "arguments": [
+      "/usr/bin/gcc",
+      "-DHAVE_CONFIG_H",
+      "-I.",
+      "--include=config.h",
+      "--include=utilities/debug.h",
+      "-Wshadow",
+      "-fno-common",
+      "-Wno-multichar",
+      "-Wall",
+      "-Wextra",
+      "-Wformat",
+      "-Wformat=2",
+      "-Wno-clobbered",
+      "-Wno-psabi",
+      "-pthread",
+      "-DSYSCONFDIR=\"/usr/local/etc\"",
+      "-I/usr/include/gio-unix-2.0",
+      "-I/usr/include/glib-2.0",
+      "-I/usr/lib/aarch64-linux-gnu/glib-2.0/include",
+      "-I/usr/include/sysprof-6",
+      "-I/usr/include/libmount",
+      "-I/usr/include/blkid",
+      "-pthread",
+      "-I/usr/include/aarch64-linux-gnu",
+      "-I/usr/include/aarch64-linux-gnu",
+      "-I/usr/include/aarch64-linux-gnu",
+      "-I/usr/include/aarch64-linux-gnu",
+      "-O2",
+      "-mcpu=cortex-a72",
+      "-c",
+      "-o",
+      "rtsp.o",
+      "rtsp.c"
+    ],
+    "directory": "/home/ulf/data/shairport-sync",
+    "file": "/home/ulf/data/shairport-sync/rtsp.c",
+    "output": "/home/ulf/data/shairport-sync/rtsp.o"
+  }
+]

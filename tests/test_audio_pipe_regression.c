@@ -209,6 +209,16 @@ static void test_play_ePIPE_closes_fd_and_returns_error(void **state) {
   assert_int_equal(fd, -1);
 }
 
+static void test_play_eagain_returns_quickly_when_pipe_is_full(void **state) {
+  (void)state;
+  uint8_t data[4] = {0};
+  fd = 7;
+  bytes_per_frame = 4;
+  stub_write_fail_errno = EAGAIN;
+  assert_int_equal(play(data, 1, 0, 0, 0), -EAGAIN);
+  assert_int_equal(stub_write_calls, 1);
+}
+
 static void test_init_with_missing_pipe_name_does_not_die_and_accepts_cli_value(void **state) {
   (void)state;
   char *argv[] = {"cmdpipe"};
@@ -256,6 +266,7 @@ int main(void) {
       cmocka_unit_test_setup(test_play_accepts_fd_zero_and_handles_eintr_partial_writes, setup),
       cmocka_unit_test_setup(test_play_rejects_unconfigured_bytes_per_frame, setup),
       cmocka_unit_test_setup(test_play_ePIPE_closes_fd_and_returns_error, setup),
+      cmocka_unit_test_setup(test_play_eagain_returns_quickly_when_pipe_is_full, setup),
       cmocka_unit_test_setup(
           test_init_with_missing_pipe_name_does_not_die_and_accepts_cli_value, setup),
       cmocka_unit_test_setup(test_init_uses_default_pipe_name_when_config_missing_and_no_cli, setup),

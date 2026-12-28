@@ -32,6 +32,7 @@
 #include <netinet/tcp.h>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <unistd.h>
 #include "utilities/rtsp_message_utilities.h"
 #include "utilities/structured_buffer.h"
 
@@ -61,9 +62,11 @@ ssize_t ap2_event_port_send_message(rtsp_conn_info *conn, char *data, size_t dat
       debug(3, "Connection %d: Packet of %zu bytes successfully read on the Event Port.",
             conn->connection_number, result);
       if (result > 0) {
-        packet[result] = '\0';
-        debug(3, "Connection %d: Packet Received on Event Port with contents: \n--\n%s\n--\n",
-              conn->connection_number, packet);
+        if (debug_level() >= 3) {
+          packet[result] = '\0';
+          debug(3, "Connection %d: Packet Received on Event Port with contents: \n--\n%s\n--\n",
+                conn->connection_number, packet);
+        }
 
         if ((result < 13) ||
             (((strncmp((char *)packet, "RTSP/1.0 ", 9) != 0) &&
@@ -83,16 +86,18 @@ ssize_t ap2_event_port_send_message(rtsp_conn_info *conn, char *data, size_t dat
           if ((response_code < 200) || (response_code >= 300)) {
             debug(1, "Connection %d: Event Port returned RTSP status %u.", conn->connection_number,
                   response_code);
-            // show what the controller said, to help find out why it refused the message
-            char reply_text[301];
-            size_t reply_length = (size_t)result < sizeof(reply_text) - 1 ? (size_t)result
-                                                                          : sizeof(reply_text) - 1;
-            memcpy(reply_text, packet, reply_length);
-            reply_text[reply_length] = '\0';
-            for (size_t k = 0; k < reply_length; k++)
-              if (reply_text[k] == '\r' || reply_text[k] == '\n')
-                reply_text[k] = '|';
-            debug(1, "Connection %d: the reply was \"%s\".", conn->connection_number, reply_text);
+            if (debug_level() >= 1) {
+              // show what the controller said, to help find out why it refused the message
+              char reply_text[301];
+              size_t reply_length = (size_t)result < sizeof(reply_text) - 1 ? (size_t)result
+                                                                            : sizeof(reply_text) - 1;
+              memcpy(reply_text, packet, reply_length);
+              reply_text[reply_length] = '\0';
+              for (size_t k = 0; k < reply_length; k++)
+                if (reply_text[k] == '\r' || reply_text[k] == '\n')
+                  reply_text[k] = '|';
+              debug(1, "Connection %d: the reply was \"%s\".", conn->connection_number, reply_text);
+            }
             result = -1;
           }
         }
@@ -232,8 +237,8 @@ void *ap2_event_receiver(void *arg) {
             conn->connection_number);
 
     while (1) {
-      usleep(100000);
-    };
+      pause(); // cancellation point; wait without periodic wakeups
+    }
 
     debug(3, "Connection %d: AP2 Event Receiver thread starting \"normal\" exit.",
           conn->connection_number);

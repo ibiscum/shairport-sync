@@ -1,4 +1,5 @@
 #include "pipe.h"
+#include "common.h"
 #include "core.h"
 #include "pc_queue.h"
 
@@ -7,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 static int fd = -1; // the pipe file descriptor
 
@@ -14,7 +16,7 @@ pc_queue metadata_queue;
 #define metadata_queue_size 500
 metadata_package metadata_queue_items[metadata_queue_size];
 pthread_t metadata_thread;
-static int metadata_pipe_queue_initialised;
+static atomic_int metadata_pipe_queue_initialised;
 static atomic_int metadata_pipe_worker_available;
 
 static void metadata_close(void);
@@ -63,24 +65,15 @@ void metadata_open(void) {
   if (config.metadata_enabled == 0)
     return;
 
-  if ((config.metadata_pipename == NULL) || (config.metadata_pipename[0] == '\0')) {
+  const char *path = config.metadata_pipename;
+  if ((path == NULL) || (path[0] == '\0')) {
     debug(1, "metadata pipe name is not set; metadata pipe output disabled.");
     return;
   }
 
-  size_t pl = strlen(config.metadata_pipename) + 1;
-
-  char *path = malloc(pl + 1);
-  if (path == NULL) {
-    debug(1, "Can not allocate memory for metadata pipe path.");
-    return;
-  }
-  snprintf(path, pl + 1, "%s", config.metadata_pipename);
-
   fd = metadata_open_fifo(path);
   if (fd < 0 && errno != ENXIO)
     debug(1, "Could not open metadata FIFO \"%s\": %s.", path, strerror(errno));
-  free(path);
 }
 
 static void metadata_close(void) {
@@ -99,27 +92,30 @@ void metadata_process(uint32_t type, uint32_t code, char *data, uint32_t length)
     metadata_open();
   if (fd < 0)
     return;
-  char thestring[1024];
-  snprintf(thestring, 1024, "<item><type>%x</type><code>%x</code><length>%u</length>", type, code,
+  char header[1024];
+  static const char data_open[] = "\n<data encoding=\"base64\">\n";
+  static const char data_close[] = "</data>";
+  static const char item_close[] = "</item>\n";
+  snprintf(header, sizeof(header), "<item><type>%x</type><code>%x</code><length>%u</length>", type,
+           code,
            length);
-  ret = metadata_write_all(thestring, strlen(thestring));
+  ret = metadata_write_all(header, strlen(header));
   if (ret != 0) {
     // debug(1,"metadata_process error %d exit 1",ret);
     return;
   }
   if ((data != NULL) && (length > 0)) {
-    snprintf(thestring, 1024, "\n<data encoding=\"base64\">\n");
-    ret = metadata_write_all(thestring, strlen(thestring));
+    ret = metadata_write_all(data_open, sizeof(data_open) - 1);
     if (ret != 0) {
       // debug(1,"metadata_process error %d exit 2",ret);
       return;
     }
     // Encode in 57-byte chunks (up to 76 output characters), without line breaks.
     size_t remaining_count = length;
-    char *remaining_data = data;
+    const char *remaining_data = data;
     // size_t towrite_count;
     char outbuf[76];
-    while ((remaining_count) && (ret >= 0)) {
+    while (remaining_count > 0) {
       size_t towrite_count = remaining_count;
       if (towrite_count > 57)
         towrite_count = 57;
@@ -140,15 +136,13 @@ void metadata_process(uint32_t type, uint32_t code, char *data, uint32_t length)
       remaining_data += towrite_count;
       remaining_count -= towrite_count;
     }
-    snprintf(thestring, 1024, "</data>");
-    ret = metadata_write_all(thestring, strlen(thestring));
+    ret = metadata_write_all(data_close, sizeof(data_close) - 1);
     if (ret != 0) {
       // debug(1,"metadata_process error %d exit 4",ret);
       return;
     }
   }
-  snprintf(thestring, 1024, "</item>\n");
-  ret = metadata_write_all(thestring, strlen(thestring));
+  ret = metadata_write_all(item_close, sizeof(item_close) - 1);
   if (ret != 0) {
     // debug(1,"metadata_process error %d exit 5",ret);
     return;
@@ -187,19 +181,15 @@ void *metadata_thread_function(__attribute__((unused)) void *ignore) {
 }
 
 void metadata_pipe_queue_init(void) {
-  if (metadata_pipe_queue_initialised)
+  if (atomic_load_explicit(&metadata_pipe_queue_initialised, memory_order_acquire))
     return;
-  if ((config.metadata_pipename == NULL) || (config.metadata_pipename[0] == '\0')) {
+  const char *path = config.metadata_pipename;
+  if ((path == NULL) || (path[0] == '\0')) {
     warn("metadata pipe name is not set; metadata pipe queue will not start.");
     return;
   }
 
   // create the metadata pipe, if necessary
-  size_t pl = strlen(config.metadata_pipename) + 1;
-  char *path = malloc(pl + 1);
-  if (path == NULL)
-    die("Can not allocate memory for metadata pipe path.");
-  snprintf(path, pl + 1, "%s", config.metadata_pipename);
   mode_t oldumask = umask(000);
   int fifo_rc = mkfifo(path, 0666);
   int fifo_errno = errno;
@@ -209,12 +199,10 @@ void metadata_pipe_queue_init(void) {
   struct stat st;
   if (stat(path, &st) != 0) {
     warn("Cannot inspect metadata FIFO \"%s\": %s.", path, strerror(errno));
-    free(path);
     return;
   }
   if (!S_ISFIFO(st.st_mode)) {
     warn("Metadata pipe path \"%s\" is not a FIFO.", path);
-    free(path);
     return;
   }
   debug(1, "metadata pipe name is \"%s\".", path);
@@ -226,7 +214,6 @@ void metadata_pipe_queue_init(void) {
   // open for reading." Which is okay.
   if ((fd == -1) && (errno != ENXIO))
     warn("Cannot open metadata FIFO \"%s\": %s.", path, strerror(errno));
-  free(path);
 
   // initialise the metadata queues first, otherwise the might be a race condition
   // create a pc_queue for the metadata pipe
@@ -241,27 +228,32 @@ void metadata_pipe_queue_init(void) {
     metadata_thread = 0;
     metadata_queue_delete(&metadata_queue);
     metadata_close();
+    atomic_store_explicit(&metadata_pipe_queue_initialised, 0, memory_order_release);
     return;
   }
-  metadata_pipe_queue_initialised = 1;
+  atomic_store_explicit(&metadata_pipe_queue_initialised, 1, memory_order_release);
 }
 
 void metadata_pipe_queue_stop(void) {
-  if (metadata_thread) {
+  if (atomic_load_explicit(&metadata_pipe_queue_initialised, memory_order_acquire)) {
     atomic_store(&metadata_pipe_worker_available, 0);
-    // debug(2, "metadata stop metadata_thread thread.");
-    pthread_cancel(metadata_thread);
-    pthread_join(metadata_thread, NULL);
+    if (metadata_thread) {
+      // debug(2, "metadata stop metadata_thread thread.");
+      pthread_cancel(metadata_thread);
+      pthread_join(metadata_thread, NULL);
+    }
     metadata_queue_delete(&metadata_queue);
+    metadata_close();
     metadata_thread = 0;
-    metadata_pipe_queue_initialised = 0;
+    atomic_store_explicit(&metadata_pipe_queue_initialised, 0, memory_order_release);
     // debug(2, "metadata_stop finished successfully.");
   }
 }
 
 int send_metadata_to_pipe_queue(const uint32_t type, const uint32_t code, const char *data,
                                 const uint32_t length, rtsp_message *carrier, int block) {
-  if (!metadata_pipe_queue_initialised || !atomic_load(&metadata_pipe_worker_available)) {
+  if (!atomic_load_explicit(&metadata_pipe_queue_initialised, memory_order_acquire) ||
+      !atomic_load(&metadata_pipe_worker_available)) {
     debug(1, "Metadata pipe queue is unavailable.");
     return ENODEV;
   }

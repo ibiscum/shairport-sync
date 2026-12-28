@@ -89,6 +89,18 @@
 #include "dacp.h"
 #endif
 
+#if defined(__GNUC__) || defined(__clang__)
+extern int debug_level(void) __attribute__((weak));
+#endif
+
+static int debug_level_at_least(int level) {
+#if defined(__GNUC__) || defined(__clang__)
+  if (debug_level != NULL)
+    return debug_level() >= level;
+#endif
+  return 1;
+}
+
 #include "common.h"
 #include "mdns/mdns.h"
 #include "player.h"
@@ -336,6 +348,10 @@ static void init_buffer(rtsp_conn_info *conn) {
     conn->audio_buffer[i].ssrc = SSRC_NONE;
 #endif
   }
+#ifdef CONFIG_SOXR
+  conn->soxr_scratch_buffer = NULL;
+  conn->soxr_scratch_buffer_sample_capacity = 0;
+#endif
 }
 
 static void free_audio_buffers(rtsp_conn_info *conn) {
@@ -343,6 +359,11 @@ static void free_audio_buffers(rtsp_conn_info *conn) {
   for (i = 0; i < BUFFER_FRAMES; i++) {
     free_audio_buffer_payload(&conn->audio_buffer[i]);
   }
+#ifdef CONFIG_SOXR
+  free(conn->soxr_scratch_buffer);
+  conn->soxr_scratch_buffer = NULL;
+  conn->soxr_scratch_buffer_sample_capacity = 0;
+#endif
 }
 
 int first_possibly_missing_frame = -1;
@@ -1056,14 +1077,15 @@ int setup_software_resampler(rtsp_conn_info *conn, ssrc_t ssrc) {
   return response; // 0 if everything is okay
 }
 void prepare_decoding_chain(rtsp_conn_info *conn, ssrc_t ssrc) {
+  const char *stream_name = get_ssrc_name(ssrc);
   if ((ssrc != SSRC_NONE) && (ssrc != conn->incoming_ssrc) && (ssrc_is_recognised(ssrc) != 0)) {
     // conn->incoming_ssrc will be SSRC_NONE only before the first valid encoding is found
     if ((config.statistics_requested) && (conn->incoming_ssrc != SSRC_NONE))
       inform("Connection %d: Incoming Audio Encoding is switching to: \"%s\".",
-             conn->connection_number, get_ssrc_name(ssrc));
+             conn->connection_number, stream_name);
     // conn->incoming_ssrc = payload_ssrc;
 #ifdef CONFIG_METADATA
-    send_ssnc_metadata('sdsc', get_ssrc_name(ssrc), strlen(get_ssrc_name(ssrc)), 1);
+    send_ssnc_metadata('sdsc', stream_name, strlen(stream_name), 1);
 #endif
   }
 
@@ -1106,7 +1128,7 @@ void prepare_decoding_chain(rtsp_conn_info *conn, ssrc_t ssrc) {
         break;
       default:
         die("Connection %d: can't find a suitable codec for SSRC: %s", conn->connection_number,
-            get_ssrc_name(ssrc));
+            stream_name);
         break;
       }
 
@@ -1200,6 +1222,10 @@ int64_t avframe_to_audio(rtsp_conn_info *conn, AVFrame *decoded_frame, uint8_t *
   pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &oldState); // make this un-cancellable
 
   int number_of_output_samples_expected = swr_get_out_samples(conn->swr, decoded_frame->nb_samples);
+  const unsigned int output_channels =
+      CHANNELS_FROM_ENCODED_FORMAT(config.current_output_configuration);
+  int debug4_enabled = debug_level_at_least(4);
+  uint64_t conversion_start_time = 0;
 
   debug(4, "A maximum of %d output samples expected for %d input samples.",
         number_of_output_samples_expected, decoded_frame->nb_samples);
@@ -1208,12 +1234,15 @@ int64_t avframe_to_audio(rtsp_conn_info *conn, AVFrame *decoded_frame, uint8_t *
   // the format is always S32
   av_samples_alloc(&pcm_audio, &dst_linesize, conn->resampler_output_channels,
                    number_of_output_samples_expected, AV_SAMPLE_FMT_S32, 0);
-  uint64_t conversion_start_time = get_absolute_time_in_ns();
+  if (debug4_enabled)
+    conversion_start_time = get_absolute_time_in_ns();
   int samples_generated =
       swr_convert(conn->swr, &pcm_audio, number_of_output_samples_expected,
                   (const uint8_t **)decoded_frame->extended_data, decoded_frame->nb_samples);
-  debug(4, "conversion time for %u incoming samples: %.3f milliseconds.", decoded_frame->nb_samples,
-        (get_absolute_time_in_ns() - conversion_start_time) * 0.000001);
+  if (debug4_enabled) {
+    debug(4, "conversion time for %u incoming samples: %.3f milliseconds.",
+          decoded_frame->nb_samples, (get_absolute_time_in_ns() - conversion_start_time) * 0.000001);
+  }
   if (samples_generated > 0) {
     debug(4, "swr generated %d frames of %" PRId64 " channels.", samples_generated,
           conn->resampler_output_channels);
@@ -1222,17 +1251,15 @@ int64_t avframe_to_audio(rtsp_conn_info *conn, AVFrame *decoded_frame, uint8_t *
     // now, allocate a buffer and transfer the audio into it.
 
     ssize_t sample_buffer_size = conn->resampler_output_bytes_per_sample *
-                                 CHANNELS_FROM_ENCODED_FORMAT(config.current_output_configuration) *
-                                 samples_generated;
+                                 output_channels * samples_generated;
     void *sample_buffer = malloc(sample_buffer_size);
 
     memset(sample_buffer, 0, sample_buffer_size); // silence
 
     unsigned int input_stride = conn->resampler_output_channels;
-    unsigned int output_stride = CHANNELS_FROM_ENCODED_FORMAT(config.current_output_configuration);
+    unsigned int output_stride = output_channels;
 
-    unsigned int channels_to_map =
-        CHANNELS_FROM_ENCODED_FORMAT(config.current_output_configuration); // the output width
+    unsigned int channels_to_map = output_channels; // the output width
     // if (conn->output_channel_map_size < channels_to_map)
     //  channels_to_map = conn->output_channel_map_size; // or the channel map given
 
@@ -3236,9 +3263,17 @@ int stuff_buffer_soxr_32(int32_t *inptr, int length, sps_format_t l_output_forma
 
   if (tstuff) {
     // debug(1, "stuff_buffer_soxr_32 %+d.",stuff);
-    int32_t *scratchBuffer =
-        malloc(sizeof(int32_t) * CHANNELS_FROM_ENCODED_FORMAT(config.current_output_configuration) *
-               (length + tstuff));
+    const size_t output_channels =
+        CHANNELS_FROM_ENCODED_FORMAT(config.current_output_configuration);
+    const size_t scratch_samples = output_channels * (size_t)(length + tstuff);
+    int32_t *scratchBuffer = conn->soxr_scratch_buffer;
+    if (scratch_samples > conn->soxr_scratch_buffer_sample_capacity) {
+      scratchBuffer = realloc(conn->soxr_scratch_buffer, scratch_samples * sizeof(int32_t));
+      if (scratchBuffer != NULL) {
+        conn->soxr_scratch_buffer = scratchBuffer;
+        conn->soxr_scratch_buffer_sample_capacity = scratch_samples;
+      }
+    }
     if (scratchBuffer != NULL) {
       soxr_io_spec_t io_spec;
       io_spec.itype = SOXR_INT32_I;
@@ -3311,7 +3346,6 @@ int stuff_buffer_soxr_32(int32_t *inptr, int length, sps_format_t l_output_forma
         for (channel = 0; channel < conn->input_num_channels; channel++)
           process_sample(*ip++, &l_outptr, l_output_format, conn->fix_volume, dither, conn);
       };
-      free(scratchBuffer);
     } else {
       debug(1, "Cannot allocate scratchbuffer");
     }

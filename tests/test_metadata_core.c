@@ -114,6 +114,7 @@ static void reset_counters(void) {
   pipe_send_calls = multicast_send_calls = mqtt_send_calls = 0;
   pipe_send_rc = multicast_send_rc = mqtt_send_rc = 0;
   pipe_last_type = pipe_last_code = 0;
+  metadata_running = 0;
 }
 
 static void test_init_stop_idempotence(__attribute__((unused)) void **state) {
@@ -134,17 +135,27 @@ static void test_init_stop_idempotence(__attribute__((unused)) void **state) {
   assert(mqtt_stop_calls == 1);
 }
 
-static void test_send_metadata_disabled_does_not_fanout(__attribute__((unused)) void **state) {
+static void test_send_metadata_not_running_does_not_fanout(__attribute__((unused)) void **state) {
   reset_counters();
-  config.metadata_enabled = 0;
+  config.metadata_enabled = 1;
   assert(send_metadata(METADATA_FOURCC('s', 's', 'n', 'c'),
                        METADATA_FOURCC('t', 'e', 's', 't'), "x", 1, NULL, 0) == 0);
   assert(pipe_send_calls == 0 && multicast_send_calls == 0 && mqtt_send_calls == 0);
+}
+
+static void test_send_metadata_running_ignores_enabled_flag(__attribute__((unused)) void **state) {
+  reset_counters();
+  metadata_running = 1;
+  config.metadata_enabled = 0;
+  assert(send_metadata(METADATA_FOURCC('s', 's', 'n', 'c'),
+                       METADATA_FOURCC('t', 'e', 's', 't'), "x", 1, NULL, 0) == 0);
+  assert(pipe_send_calls == 1 && multicast_send_calls == 1 && mqtt_send_calls == 1);
   config.metadata_enabled = 1;
 }
 
 static void test_send_metadata_first_error_wins(__attribute__((unused)) void **state) {
   reset_counters();
+  metadata_running = 1;
   config.metadata_enabled = 1;
   pipe_send_rc = 0;
   multicast_send_rc = EWOULDBLOCK;
@@ -156,6 +167,7 @@ static void test_send_metadata_first_error_wins(__attribute__((unused)) void **s
 
 static void test_send_ssnc_metadata_sets_ssnc_type(__attribute__((unused)) void **state) {
   reset_counters();
+  metadata_running = 1;
   config.metadata_enabled = 1;
   assert(send_ssnc_metadata(METADATA_FOURCC('a', 'b', 'r', 't'), "x", 1, 0) == 0);
   assert(pipe_send_calls == 1);
@@ -172,6 +184,58 @@ static void test_send_metadata_to_queue_invalid_null_data(__attribute__((unused)
          EINVAL);
   assert(queue.count == 0);
   pc_queue_delete(&queue);
+}
+
+static void test_send_metadata_to_queue_accepts_empty_payload(__attribute__((unused)) void **state) {
+  pc_queue queue;
+  metadata_package storage[1];
+  metadata_package item;
+  reset_counters();
+  pc_queue_init(&queue, (char *)storage, sizeof(metadata_package), 1, "core-regression");
+
+  assert(send_metadata_to_queue(&queue, METADATA_FOURCC('s', 's', 'n', 'c'),
+                                METADATA_FOURCC('z', 'e', 'r', 'o'), NULL, 0, NULL, 0) == 0);
+  assert(queue.count == 1);
+  assert(pc_queue_get_item(&queue, &item) == 0);
+  assert(item.data == NULL);
+  assert(item.length == 0);
+  metadata_pack_cleanup_function(&item);
+  assert(retained_messages == 0 && released_messages == 0);
+  pc_queue_delete(&queue);
+}
+
+static void
+test_send_metadata_to_queue_ignores_pointer_for_zero_length(__attribute__((unused)) void **state) {
+  pc_queue queue;
+  metadata_package storage[1];
+  metadata_package item;
+  reset_counters();
+  pc_queue_init(&queue, (char *)storage, sizeof(metadata_package), 1, "core-regression");
+
+  assert(send_metadata_to_queue(&queue, METADATA_FOURCC('s', 's', 'n', 'c'),
+                                METADATA_FOURCC('e', 'm', 'p', 't'), "marker", 0, NULL, 0) ==
+         0);
+  assert(pc_queue_get_item(&queue, &item) == 0);
+  assert(item.data == NULL);
+  assert(item.length == 0);
+  metadata_pack_cleanup_function(&item);
+  assert(retained_messages == 0 && released_messages == 0);
+  pc_queue_delete(&queue);
+}
+
+static void test_send_metadata_to_queue_rejects_null_queue(__attribute__((unused)) void **state) {
+  rtsp_message msg = {.index_number = 11, .referenceCount = 1};
+  reset_counters();
+
+  assert(send_metadata_to_queue(NULL, METADATA_FOURCC('s', 's', 'n', 'c'),
+                                METADATA_FOURCC('n', 'u', 'l', 'q'), "abc", 3, NULL, 0) ==
+         EINVAL);
+
+  assert(send_metadata_to_queue(NULL, METADATA_FOURCC('s', 's', 'n', 'c'),
+                                METADATA_FOURCC('n', 'u', 'l', 'c'), "abc", 3, &msg, 0) ==
+         EINVAL);
+  assert(retained_messages == 0 && released_messages == 0);
+  assert(msg.referenceCount == 1);
 }
 
 static void test_carrier_retain_release_paths(__attribute__((unused)) void **state) {
@@ -208,10 +272,14 @@ static void test_carrier_retain_release_paths(__attribute__((unused)) void **sta
 int main(void) {
   const struct CMUnitTest tests[] = {
       cmocka_unit_test(test_init_stop_idempotence),
-      cmocka_unit_test(test_send_metadata_disabled_does_not_fanout),
+      cmocka_unit_test(test_send_metadata_not_running_does_not_fanout),
+      cmocka_unit_test(test_send_metadata_running_ignores_enabled_flag),
       cmocka_unit_test(test_send_metadata_first_error_wins),
       cmocka_unit_test(test_send_ssnc_metadata_sets_ssnc_type),
       cmocka_unit_test(test_send_metadata_to_queue_invalid_null_data),
+      cmocka_unit_test(test_send_metadata_to_queue_accepts_empty_payload),
+      cmocka_unit_test(test_send_metadata_to_queue_ignores_pointer_for_zero_length),
+      cmocka_unit_test(test_send_metadata_to_queue_rejects_null_queue),
       cmocka_unit_test(test_carrier_retain_release_paths),
   };
 
