@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+## [5.8.2-ibiscum.3] 2026-12-28
+
 ### Fixed
+- `ptp-utilities.c`
+  - Fixed non-AirPlay-2 build compatibility by guarding access to `config.nqptp_shared_memory_interface_name` behind `CONFIG_AIRPLAY_2` and using the default interface-name path otherwise.
 - `configure.ac`
+  - Bumped friendly-fork package version to `5.8.2-ibiscum.3`.
   - Corrected `--with-create-user-group` handling to use the proper `with_create_user_group` variable, so explicit configure selections are applied consistently.
   - Unified PipeWire minimum-version messaging between pkg-config and non-pkg-config detection paths to `libpipewire-0.3 >= 1.0.5`.
   - Declared `--with-airplay-2` before dependent checks and used intermediate request flags to simplify repeated metadata/D-Bus condition logic without changing behavior.
@@ -13,12 +18,22 @@
 ### Documentation
 - `docs/Advanced Topics/Metadata.md`
   - Added a configure-option dependency summary table showing how metadata-related configure flags map to compile-time gates and implied metadata/hub requirements.
+- `CONFIGURATIONFILECHANGES5.md`, `scripts/shairport-sync.conf`
+  - Aligned the documented default for `audio_decoded_buffer_desired_length_in_seconds` to `0.75` across the version-5 change summary and sample config.
+  - Clarified upgrade guidance wording for PipeWire/PulseAudio backend-section rename migration and corrected a typo in ALSA guidance text.
+- `CONFIGURATIONFLAGS.md`
+  - Fixed the BlockAudio documentation link path, removed contradictory Zeroconf section framing, added the deprecated `--with-hammerton` option alongside the other audio decoder flags, and updated the `--with-pkg-config` note to match current `configure` behavior.
+  - Corrected the `--with-systemd-startup` text by fixing a typo ("not to to install") and clarifying wording from "system startup file" to "systemd unit files".
+- `docs/Advanced Topics/ConnectionSetupTearDownSourceHandover.md`, `docs/Advanced Topics/README.md`
+  - Added a new advanced-topic reference documenting expected connection setup, teardown and source-handover behavior, including Mermaid state and sequence diagrams and a log-marker checklist for troubleshooting regressions.
 
 ### Tests
 - `tests/test_metadata_hub_handle_command_plist.c`
   - Made the non-string album regression expectation conditional on `CONFIG_METADATA_PIPE`, so the test passes in builds where D-Bus metadata hub support is enabled without metadata-pipe compilation.
 
 ### Improved
+- `rtsp.c`
+  - Prevented AirPlay 2 pre-emption stalls during principal handover by making takeover termination non-blocking (cancel/request-stop without waiting to join), while preserving synchronous terminate-and-join behavior where explicit stop paths require it.
 - `activity_monitor.c`
   - Reduced mutex churn in `activity_monitor_signify_activity(...)` by signaling under the existing lock and performing transition hooks after unlock, avoiding an extra lock/unlock cycle.
   - Added a shared nanoseconds-to-`timespec` helper to remove duplicated timeout-conversion logic.
@@ -39,6 +54,18 @@
   - Added debug-level gating around per-frame lead-time diagnostics to avoid unnecessary time reads/formatting outside verbose runs, removed unused includes, and made lead-time subtraction explicitly signed for correct negative offsets.
 - `audio_pipe.c`
   - Added a short retry backoff when reopening an unattached pipe in the play path to reduce repeated open syscall churn when no reader is present, moved error-string buffer allocation to the rare error path, and added a defensive write-size overflow guard.
+- `rtp.c`
+  - Reduced hot-path overhead by gating packet-interval statistics work to debug-level runs, moved resend socket send-timeout setup out of per-request resend handling to one-time socket setup, and gated unknown AP2-control packet hex formatting behind active debug logging.
+- `rtsp.c`
+  - Reduced repeated allocation/reallocation churn in AirPlay `txtAirPlay` payload assembly by using a capacity-growing builder, simplified PTP timing-list message construction to a single `snprintf`, and moved RTSP response-code text mapping to a static table reused across response writes.
+- `shairport.c`
+  - Removed duplicated DBus/MPRIS/MQTT/AirPlay-2 configuration parsing in startup option processing to avoid redundant work and duplicate allocations, and cached the shared-memory interface name length in validation to avoid repeated `strlen` calls.
+- `ptp-utilities.c`
+  - Reduced repeated work in shared-memory consistency checks by avoiding duplicate per-iteration record comparisons, cached NQPTP control address resolution for reuse across control messages, and reduced control-message allocation overhead with stack-buffer assembly plus heap fallback.
+- `player.c`, `player.h`
+  - Reduced hot-path overhead by reusing a per-connection SOXR scratch buffer instead of per-packet allocate/free churn, cached stream-name lookups during decoding-chain setup, and hoisted repeated output-channel computations while gating conversion timing probes to verbose debug-level runs.
+- `mqtt.c`
+  - Reduced per-message/per-connect overhead by moving MQTT remote-command and autodiscovery sensor descriptors to static tables, cached repeated topic-length arithmetic for publish paths, and replaced variable-length topic stack allocations with bounded stack buffers plus heap fallback.
 
 ## [5.8.2-ibiscum.2] 2026-12-27
 

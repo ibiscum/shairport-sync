@@ -434,7 +434,8 @@ void usage(char *progname) {
 // 62 characters, with no further "/". "source" names where the value came from,
 // for the error message.
 void check_nqptp_shared_memory_interface_name(const char *name, const char *source) {
-  if ((name[0] != '/') || (strlen(name) < 2) || (strlen(name) > 63) ||
+  size_t name_length = strlen(name);
+  if ((name[0] != '/') || (name_length < 2) || (name_length > 63) ||
       (strchr(name + 1, '/') != NULL))
     die("Invalid %s \"%s\" -- it must begin with a \"/\", contain no other \"/\", and be between "
         "2 and 63 characters long.",
@@ -654,7 +655,13 @@ int parse_options(int argc, char **argv) {
     config.firmware_version = strdup(git_version_string);
   else
 #endif
+#ifdef PACKAGE_VERSION
     config.firmware_version = strdup(PACKAGE_VERSION);
+#elif defined(VERSION)
+    config.firmware_version = strdup(VERSION);
+#else
+    config.firmware_version = strdup("unknown");
+#endif
 
 #ifdef CONFIG_METADATA
   /* Get the metadata setting. */
@@ -1598,130 +1605,6 @@ int parse_options(int argc, char **argv) {
           error_file ? error_file : config_file_real_path, config_error_text(&config_file_stuff));
     }
 
-#if defined(CONFIG_DBUS_INTERFACE)
-    /* Get the dbus service sbus setting. */
-    if (config_lookup_string(config.cfg, "general.dbus_service_bus", &str)) {
-      if (strcasecmp(str, "system") == 0)
-        config.dbus_service_bus_type = DBT_system;
-      else if (strcasecmp(str, "session") == 0)
-        config.dbus_service_bus_type = DBT_session;
-      else
-        die("Invalid dbus_service_bus option choice \"%s\". It should be \"system\" (default) or "
-            "\"session\"",
-            str);
-    }
-#endif
-
-#if defined(CONFIG_MPRIS_INTERFACE)
-    /* Get the mpris service sbus setting. */
-    if (config_lookup_string(config.cfg, "general.mpris_service_bus", &str)) {
-      if (strcasecmp(str, "system") == 0)
-        config.mpris_service_bus_type = DBT_system;
-      else if (strcasecmp(str, "session") == 0)
-        config.mpris_service_bus_type = DBT_session;
-      else
-        die("Invalid mpris_service_bus option choice \"%s\". It should be \"system\" (default) or "
-            "\"session\"",
-            str);
-    }
-#endif
-
-#ifdef CONFIG_MQTT
-    config_set_lookup_bool(config.cfg, "mqtt.enabled", &config.mqtt_enabled);
-    if (config.mqtt_enabled && !config.metadata_enabled) {
-      die("You need to have metadata enabled in order to use mqtt");
-    }
-    if (config_lookup_non_empty_string(config.cfg, "mqtt.hostname", &str)) {
-      config.mqtt_hostname = (char *)str;
-      // TODO: Document that, if this is false, whole mqtt func is disabled
-    }
-    config.mqtt_port = 1883;
-    if (config_lookup_int(config.cfg, "mqtt.port", &value)) {
-      if ((value < 0) || (value > 65535))
-        die("Invalid mqtt port number  \"%d\". It should be between 0 and 65535, default is 1883",
-            value);
-      else
-        config.mqtt_port = value;
-    }
-
-    if (config_lookup_non_empty_string(config.cfg, "mqtt.username", &str)) {
-      config.mqtt_username = (char *)str;
-    }
-    if (config_lookup_non_empty_string(config.cfg, "mqtt.password", &str)) {
-      config.mqtt_password = (char *)str;
-    }
-    int capath = 0;
-    if (config_lookup_non_empty_string(config.cfg, "mqtt.capath", &str)) {
-      config.mqtt_capath = (char *)str;
-      capath = 1;
-    }
-    if (config_lookup_non_empty_string(config.cfg, "mqtt.cafile", &str)) {
-      if (capath)
-        die("Supply either mqtt cafile or mqtt capath -- you have supplied both!");
-      config.mqtt_cafile = (char *)str;
-    }
-    int certkeynum = 0;
-    if (config_lookup_non_empty_string(config.cfg, "mqtt.certfile", &str)) {
-      config.mqtt_certfile = (char *)str;
-      certkeynum++;
-    }
-    if (config_lookup_non_empty_string(config.cfg, "mqtt.keyfile", &str)) {
-      config.mqtt_keyfile = (char *)str;
-      certkeynum++;
-    }
-    if (certkeynum != 0 && certkeynum != 2) {
-      die("If you want to use TLS Client Authentication, you have to specify "
-          "mqtt.certfile AND mqtt.keyfile.\nYou have supplied only one of them.\n"
-          "If you do not want to use TLS Client Authentication, leave both empty.");
-    }
-
-    if (config_lookup_non_empty_string(config.cfg, "mqtt.topic", &str)) {
-      config.mqtt_topic = (char *)str;
-    }
-    config_set_lookup_bool(config.cfg, "mqtt.publish_raw", &config.mqtt_publish_raw);
-    config_set_lookup_bool(config.cfg, "mqtt.publish_parsed", &config.mqtt_publish_parsed);
-    config_set_lookup_bool(config.cfg, "mqtt.publish_cover", &config.mqtt_publish_cover);
-    config_set_lookup_bool(config.cfg, "mqtt.publish_retain", &config.mqtt_publish_retain);
-    if (config.mqtt_publish_cover && !config.get_coverart) {
-      die("You need to have metadata.include_cover_art enabled in order to use mqtt.publish_cover");
-    }
-    config_set_lookup_bool(config.cfg, "mqtt.enable_autodiscovery",
-                           &config.mqtt_enable_autodiscovery);
-    if (config_lookup_non_empty_string(config.cfg, "mqtt.autodiscovery_prefix", &str)) {
-      config.mqtt_autodiscovery_prefix = (char *)str;
-    }
-    config_set_lookup_bool(config.cfg, "mqtt.enable_remote", &config.mqtt_enable_remote);
-    if (config_lookup_non_empty_string(config.cfg, "mqtt.empty_payload_substitute", &str)) {
-      if (strlen(str) == 0)
-        config.mqtt_empty_payload_substitute = NULL;
-      else
-        config.mqtt_empty_payload_substitute = strdup(str);
-    } else {
-      config.mqtt_empty_payload_substitute = strdup("--");
-    }
-#ifndef CONFIG_AVAHI
-    if (config.mqtt_enable_remote) {
-      die("You have enabled MQTT remote control which requires shairport-sync to be built with "
-          "Avahi, but your installation is not using avahi. Please reinstall/recompile with "
-          "avahi enabled, or disable remote control.");
-    }
-#endif
-
-#ifdef CONFIG_AIRPLAY_2
-    long long aid;
-
-    // replace the airplay_device_id with this, if provided
-    if (config_lookup_int64(config.cfg, "general.airplay_device_id", &aid)) {
-      temporary_airplay_id = aid;
-    }
-
-    // add the airplay_device_id_offset if provided
-    if (config_lookup_int64(config.cfg, "general.airplay_device_id_offset", &aid)) {
-      temporary_airplay_id += aid;
-    }
-
-#endif
-#endif
   }
 
   // now, do the command line options again, but this time do them fully -- it's a unix convention

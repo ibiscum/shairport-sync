@@ -158,6 +158,21 @@ pthread_mutex_t conns_lock = PTHREAD_MUTEX_INITIALIZER;
 
 int RTSP_connection_index = 1;
 
+struct response_t {
+  int code;
+  const char *string;
+};
+
+static const struct response_t rtsp_responses[] = {{200, "OK"},
+                                                   {400, "Bad Request"},
+                                                   {403, "Unauthorized"},
+                                                   {404, "Not Found"},
+                                                   {451, "Unavailable"},
+                                                   {456, "Header Field Not Valid for Resource"},
+                                                   {470, "Connection Authorization Required"},
+                                                   {500, "Internal Server Error"},
+                                                   {501, "Not Implemented"}};
+
 // keep track of the threads we have spawned so we can join() them
 static int nconns = 0;
 static void track_thread(rtsp_conn_info *conn) {
@@ -259,23 +274,42 @@ void cleanup_threads(void) {
   debug(4, "Airplay Volume for new connections is %.6f.", suggested_volume(NULL));
 }
 
-int terminate_conn(int connection_number) {
-  // this will look for a connection by number, cancel it, join it, delete it and send an pre-mpted
-  // metadata message.
+static int terminate_conn(int connection_number, int wait_for_join) {
+  // This looks for a connection by number, asks it to stop and cancels it. If wait_for_join is
+  // non-zero, it joins and frees the connection before returning. If wait_for_join is zero, it
+  // returns immediately and normal cleanup reaps the connection later.
   int found = 0;
+  rtsp_conn_info *conn_to_free = NULL;
+  pthread_t thread_to_join;
+  int join_thread = 0;
   pthread_mutex_lock(&conns_lock);
   // look for an empty slot first
   int i = 0;
   while ((i < nconns) && (found == 0)) {
     if ((conns[i] != NULL) && (conns[i]->connection_number == connection_number)) {
+      conns[i]->stop = 1;
+      if (conns[i]->fd > 0) {
+        int rc = shutdown(conns[i]->fd, SHUT_RDWR);
+        if ((rc != 0) && (errno != ENOTCONN) && (errno != EBADF))
+          debug(2, "Connection %d: shutdown in terminate_conn failed with errno %d (%s).",
+                connection_number, errno, strerror(errno));
+      }
       pthread_cancel(conns[i]->thread);
-      pthread_join(conns[i]->thread, NULL);
-      conns[i] = NULL;
+      if (wait_for_join != 0) {
+        thread_to_join = conns[i]->thread;
+        conn_to_free = conns[i];
+        conns[i] = NULL;
+        join_thread = 1;
+      }
       found = 1;
     } else
       i++;
   }
   pthread_mutex_unlock(&conns_lock);
+  if (join_thread != 0) {
+    pthread_join(thread_to_join, NULL);
+    free(conn_to_free);
+  }
 #ifdef CONFIG_METADATA
   if (found) {
     debug(4, "Connection %d: is being terminated; terminate_conn is sending 'prmp'",
@@ -340,7 +374,7 @@ void stop_play() {
   }
   pthread_rwlock_unlock(&principal_conn_lock);
   if (connection_number_to_terminate != 0)
-    terminate_conn(connection_number_to_terminate);
+    terminate_conn(connection_number_to_terminate, 1);
 #ifdef CONFIG_MRP_RELAY
   if (close_relays)
     mrp_relay_close_all();
@@ -465,7 +499,7 @@ play_lock_r get_play_lock(rtsp_conn_info *conn, int allow_session_interruption) 
       mrp_relay_close_all();
 #endif
     if (previous_principal_connection_number != 0)
-      terminate_conn(previous_principal_connection_number);
+      terminate_conn(previous_principal_connection_number, 0);
   } else {
     debug(1, "get_play_lock must have a non-NULL conn.");
   }
@@ -655,10 +689,8 @@ ssize_t read_from_rtsp_connection(rtsp_conn_info *conn, void *buf, size_t count)
 
 #ifdef CONFIG_AIRPLAY_2
 void set_client_as_ptp_clock(rtsp_conn_info *conn) {
-  char timing_list_message[4096] = "";
-  strncat(timing_list_message, "T ", sizeof(timing_list_message) - 1 - strlen(timing_list_message));
-  strncat(timing_list_message, (const char *)&conn->client_ip_string,
-          sizeof(timing_list_message) - 1 - strlen(timing_list_message));
+  char timing_list_message[4096];
+  snprintf(timing_list_message, sizeof(timing_list_message), "T %s", conn->client_ip_string);
   ptp_send_control_message_string(timing_list_message);
 }
 #endif
@@ -915,27 +947,13 @@ int msg_write_response(rtsp_conn_info *conn, rtsp_message *resp) {
     return -1;
   }
 
-  struct response_t {
-    int code;
-    char *string;
-  };
-
-  struct response_t responses[] = {{200, "OK"},
-                                   {400, "Bad Request"},
-                                   {403, "Unauthorized"},
-                                   {404, "Not Found"},
-                                   {451, "Unavailable"},
-                                   {456, "Header Field Not Valid for Resource"},
-                                   {470, "Connection Authorization Required"},
-                                   {500, "Internal Server Error"},
-                                   {501, "Not Implemented"}};
   // 451 is really "Unavailable For Legal Reasons"!
   int found = 0;
-  char *respcode_text = "Unauthorized";
-  for (i = 0; i < sizeof(responses) / sizeof(struct response_t); i++) {
-    if (resp->respcode == responses[i].code) {
+  const char *respcode_text = "Unauthorized";
+  for (i = 0; i < sizeof(rtsp_responses) / sizeof(rtsp_responses[0]); i++) {
+    if (resp->respcode == rtsp_responses[i].code) {
       found = 1;
-      respcode_text = responses[i].string;
+      respcode_text = rtsp_responses[i].string;
     }
   }
 
@@ -1093,56 +1111,60 @@ void handle_record(rtsp_conn_info *conn, rtsp_message *req, rtsp_message *resp) 
 
 #ifdef CONFIG_AIRPLAY_2
 
-int add_pstring_to_malloc(const char *s, void **allocation, size_t *size) {
-  int response = 0;
-  void *p = *allocation;
-  if (p == NULL) {
-    p = malloc(strlen(s) + 1);
-    if (p == NULL) {
-      debug(1, "error allocating memory");
-    } else {
-      *allocation = p;
-      *size = *size + strlen(s) + 1;
-      uint8_t *b = (uint8_t *)p;
-      *b = strlen(s);
-      p = p + 1;
-      memcpy(p, s, strlen(s));
-      response = 1;
+int add_pstring_to_malloc(const char *s, void **allocation, size_t *size, size_t *capacity) {
+  if ((s == NULL) || (allocation == NULL) || (size == NULL) || (capacity == NULL))
+    return 0;
+  size_t string_length = strlen(s);
+  if (string_length > UINT8_MAX)
+    return 0;
+  if (*size > SIZE_MAX - (string_length + 1))
+    return 0;
+  size_t needed_size = *size + string_length + 1;
+  if (needed_size > *capacity) {
+    size_t new_capacity = (*capacity == 0) ? 256 : *capacity;
+    while (new_capacity < needed_size) {
+      if (new_capacity > (SIZE_MAX / 2)) {
+        new_capacity = needed_size;
+        break;
+      }
+      new_capacity *= 2;
     }
-  } else {
-    p = realloc(p, *size + strlen(s) + 1);
-    if (p == NULL) { // assuming we never allocate a zero byte space
+    void *new_allocation = realloc(*allocation, new_capacity);
+    if (new_allocation == NULL) {
       debug(1, "error reallocating memory");
-    } else {
-      *allocation = p;
-      uint8_t *b = (uint8_t *)p + *size;
-      *b = strlen(s);
-      p = p + *size + 1;
-      memcpy(p, s, strlen(s));
-      *size = *size + strlen(s) + 1;
-      response = 1;
+      return 0;
     }
+    *allocation = new_allocation;
+    *capacity = new_capacity;
   }
-  return response;
+  uint8_t *write_point = (uint8_t *)(*allocation) + *size;
+  *write_point = (uint8_t)string_length;
+  memcpy(write_point + 1, s, string_length);
+  *size = needed_size;
+  return 1;
 }
 
 void generateTxtDataValueInfo(rtsp_conn_info *conn, void **response, size_t *responseLength) {
   void *qualifier_response_data = NULL;
   size_t qualifier_response_data_length = 0;
+  size_t qualifier_response_data_capacity = 0;
   char localString[256];
-  if (add_pstring_to_malloc("acl=0", &qualifier_response_data, &qualifier_response_data_length) ==
-      0)
+  if (add_pstring_to_malloc("acl=0", &qualifier_response_data, &qualifier_response_data_length,
+                            &qualifier_response_data_capacity) == 0)
     debug(1, "Problem");
   if (add_pstring_to_malloc("btaddr=00:00:00:00:00:00", &qualifier_response_data,
-                            &qualifier_response_data_length) == 0)
+                            &qualifier_response_data_length,
+                            &qualifier_response_data_capacity) == 0)
     debug(1, "Problem");
   if (add_pstring_to_malloc(
           bnprintf(localString, sizeof(localString), "deviceid=%s", config.airplay_device_id),
-          &qualifier_response_data, &qualifier_response_data_length) == 0)
+          &qualifier_response_data, &qualifier_response_data_length,
+          &qualifier_response_data_capacity) == 0)
     debug(1, "Problem");
   if (add_pstring_to_malloc(
           bnprintf(localString, sizeof(localString), "fex=%s", config.airplay_fex),
-          &qualifier_response_data, &qualifier_response_data_length) == 0)
+          &qualifier_response_data, &qualifier_response_data_length,
+          &qualifier_response_data_capacity) == 0)
     debug(1, "Problem");
 
   /*
@@ -1160,7 +1182,8 @@ void generateTxtDataValueInfo(rtsp_conn_info *conn, void **response, size_t *res
   if (add_pstring_to_malloc(bnprintf(localString, sizeof(localString),
                                      "features=0x%" PRIX64 ",0x%" PRIX64 "", features_lo,
                                      features_hi),
-                            &qualifier_response_data, &qualifier_response_data_length) == 0)
+                            &qualifier_response_data, &qualifier_response_data_length,
+                            &qualifier_response_data_capacity) == 0)
     debug(1, "Problem");
   // if (add_pstring_to_malloc("rsf=0x0", &qualifier_response_data,
   //                             &qualifier_response_data_length) == 0)
@@ -1168,7 +1191,8 @@ void generateTxtDataValueInfo(rtsp_conn_info *conn, void **response, size_t *res
 
   if (add_pstring_to_malloc(
           bnprintf(localString, sizeof(localString), "flags=0x%x", config.airplay_statusflags),
-          &qualifier_response_data, &qualifier_response_data_length) == 0)
+          &qualifier_response_data, &qualifier_response_data_length,
+          &qualifier_response_data_capacity) == 0)
     debug(1, "Problem");
 
   if ((conn != NULL) && (conn->airplay_gid != 0)) {
@@ -1177,8 +1201,8 @@ void generateTxtDataValueInfo(rtsp_conn_info *conn, void **response, size_t *res
     snprintf(localString, sizeof(localString), "gid=%s", config.airplay_pi);
   }
 
-  if (add_pstring_to_malloc(localString, &qualifier_response_data,
-                            &qualifier_response_data_length) == 0)
+  if (add_pstring_to_malloc(localString, &qualifier_response_data, &qualifier_response_data_length,
+                            &qualifier_response_data_capacity) == 0)
     debug(1, "Problem");
 
   int gcgl = 0;
@@ -1187,53 +1211,63 @@ void generateTxtDataValueInfo(rtsp_conn_info *conn, void **response, size_t *res
 
   // should have igl here;
   if (add_pstring_to_malloc(bnprintf(localString, sizeof(localString), "igl=%d", 0),
-                            &qualifier_response_data, &qualifier_response_data_length) == 0)
+                            &qualifier_response_data, &qualifier_response_data_length,
+                            &qualifier_response_data_capacity) == 0)
     debug(1, "Problem");
 
   if (add_pstring_to_malloc(bnprintf(localString, sizeof(localString), "gcgl=%d", gcgl),
-                            &qualifier_response_data, &qualifier_response_data_length) == 0)
+                            &qualifier_response_data, &qualifier_response_data_length,
+                            &qualifier_response_data_capacity) == 0)
     debug(1, "Problem");
 
   if (add_pstring_to_malloc(
           bnprintf(localString, sizeof(localString), "pgid=%s", config.airplay_pgid),
-          &qualifier_response_data, &qualifier_response_data_length) == 0)
+          &qualifier_response_data, &qualifier_response_data_length,
+          &qualifier_response_data_capacity) == 0)
 
     if (add_pstring_to_malloc(bnprintf(localString, sizeof(localString), "pgcgl=%d", gcgl),
-                              &qualifier_response_data, &qualifier_response_data_length) == 0)
+                              &qualifier_response_data, &qualifier_response_data_length,
+                              &qualifier_response_data_capacity) == 0)
       debug(1, "Problem");
 
   if (add_pstring_to_malloc(bnprintf(localString, sizeof(localString), "model=%s", config.model),
-                            &qualifier_response_data, &qualifier_response_data_length) == 0)
+                            &qualifier_response_data, &qualifier_response_data_length,
+                            &qualifier_response_data_capacity) == 0)
     debug(1, "Problem");
   if (add_pstring_to_malloc("protovers=1.1", &qualifier_response_data,
-                            &qualifier_response_data_length) == 0)
+                            &qualifier_response_data_length,
+                            &qualifier_response_data_capacity) == 0)
     debug(1, "Problem");
 
   if (add_pstring_to_malloc(bnprintf(localString, sizeof(localString), "pi=%s", config.airplay_pi),
-                            &qualifier_response_data, &qualifier_response_data_length) == 0)
+                            &qualifier_response_data, &qualifier_response_data_length,
+                            &qualifier_response_data_capacity) == 0)
     debug(1, "Problem");
 
   if (add_pstring_to_malloc(
           bnprintf(localString, sizeof(localString), "psi=%s", config.airplay_psi),
-          &qualifier_response_data, &qualifier_response_data_length) == 0)
+          &qualifier_response_data, &qualifier_response_data_length,
+          &qualifier_response_data_capacity) == 0)
     debug(1, "Problem");
 
   if (add_pstring_to_malloc(bnprintf(localString, sizeof(localString), "pk=%s", config.pk_string),
-                            &qualifier_response_data, &qualifier_response_data_length) == 0)
+                            &qualifier_response_data, &qualifier_response_data_length,
+                            &qualifier_response_data_capacity) == 0)
     debug(1, "Problem");
 
   if (add_pstring_to_malloc(
           bnprintf(localString, sizeof(localString), "srcvers=%s", config.srcvers),
-          &qualifier_response_data, &qualifier_response_data_length) == 0)
+          &qualifier_response_data, &qualifier_response_data_length,
+          &qualifier_response_data_capacity) == 0)
     debug(1, "Problem");
 
   // if (add_pstring_to_malloc(bnprintf(localString, sizeof(localString), "osvers=%s",
   // config.osvers),
   //                           &qualifier_response_data, &qualifier_response_data_length) == 0)
   //   debug(1, "Problem");
-
   if (add_pstring_to_malloc(bnprintf(localString, sizeof(localString), "vv=%u", config.vv),
-                            &qualifier_response_data, &qualifier_response_data_length) == 0)
+                            &qualifier_response_data, &qualifier_response_data_length,
+                            &qualifier_response_data_capacity) == 0)
     debug(1, "Problem");
   *response = qualifier_response_data;
   *responseLength = qualifier_response_data_length;

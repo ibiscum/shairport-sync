@@ -49,7 +49,7 @@ Here are the audio backend configuration options:
 - `--with-ao` Output to the [libao](https://xiph.org/ao/) system. No synchronisation.
 - `--with-stdout` Include an optional backend module to enable raw audio to be output through standard output (`STDOUT`).
 - `--with-pipe` Include an optional backend module to enable raw audio to be output through a unix pipe.
-- `--with-blockaudio` Include an optional backend module that outputs audio through a unix pipe in blocks, each with a header giving its format and the time at which it should be played. See [Block Audio Output](ADVANCED%20TOPICS/BlockAudio.md).
+- `--with-blockaudio` Include an optional backend module that outputs audio through a unix pipe in blocks, each with a header giving its format and the time at which it should be played. See [Block Audio Output](docs/Advanced%20Topics/BlockAudio.md).
 
 ### PulseAudio and PipeWire
 If your system uses either PipeWire or PulseAudio as sound servers, Shairport Sync must be started as a user service. This is because the PipeWire or PulseAudio services -- needed by Shairport Sync -- are user services themselves, and they must be running before Shairport Sync starts. That implies that Shairport Sync must be started as a user service.
@@ -61,11 +61,13 @@ PipeWire and PulseAudio provide a default ALSA pseudo device, so that Shairport 
 | ----- |
 | `--with-soxr` |
 | `--with-apple-alac` |
+| `--with-hammerton` |
 | `--with-convolution` |
 | `--with-ffmpeg` |
 
 - `--with-soxr` Enables Shairport Sync to use [libsoxr](https://sourceforge.net/p/soxr/wiki/Home/)-based resampling for improved interpolation. Recommended. 
 - `--with-apple-alac` Enables Shairport Sync to use the Apple ALAC Decoder. Requires [`libalac`](https://github.com/mikebrady/alac). Deprecated due to security issues.
+- `--with-hammerton` Enables Shairport Sync to use the ALAC decoder by David Hammerton. Deprecated due to security issues.
 - `--with-convolution` Includes a convolution filter that can be used to apply effects such as frequency and phase correction, and a loudness filter that compensates for the non-linearity of the human auditory system. Requires `libsndfile`. Convolution supports stereo and multichannel operation and selects impulse responses by sample rate and channel count.
 - `--with-ffmpeg` Enables classic Shairport Sync to use the [FFmpeg](https://ffmpeg.org) ALAC decoder and the FFmpeg software resampler to transcode, e.g. from 44100 to 48000 frames per second. Requires FFmpeg libraries. (Note: this is for Classic AirPlay only -- `--with-ffmpeg` is automatically enabled for AirPlay 2.)
 
@@ -147,7 +149,7 @@ FreeBSD and most recent Linux distributions can run an application as a daemon w
 
 Daemon programs such as Shairport Sync should be started automatically so that the service they provide becomes available without further intervention. Typically this is done using startup scripts. Four options are provided – two for Linux, one for FreeBSD and one for CYGWIN. In Linux, the choice depends on whether [systemd](https://en.wikipedia.org/wiki/Systemd) is used or not. If `systemd` is installed, then the `--with-systemd-startup` option is suggested. If not, the `--with-systemv-startup` option is suggested.
 
-- `--with-systemd-startup` Includes scripts to create a Shairport Sync service that can optionally launch automatically at startup or at user login on `systemd`-based Linuxes. Default is not to to install. Note: an associated special-purpose option allows you to specify where the `systemd` system startup file will be placed:
+- `--with-systemd-startup` Includes scripts to create a Shairport Sync service that can optionally launch automatically at startup or at user login on `systemd`-based Linuxes. Default is not to install. Note: an associated special-purpose option allows you to specify where the `systemd` unit files will be placed:
   - `--with-systemdsystemunitdir=<dir>` Specifies the directory for `systemd` service files.
 - `--with-systemv-startup` Includes a script to create a Shairport Sync service that can optionally launch automatically at startup on System V based Linuxes. Default is not to to install.
 - `--with-freebsd-startup` Includes a script to create a Shairport Sync service that can optionally launch automatically at startup on FreeBSD. Default is not to to install.
@@ -180,8 +182,6 @@ AirPlay devices advertise their existence and status using [Zeroconf](http://www
 
 Most AirPlay 2 installations use [Avahi](https://www.avahi.org) for service discovery, so the option `--with-avahi` is strongly recommended.
 
-For classic Shairport Sync, the options are as follows:
-
 The Zeroconf-related options are as follows:
 - `--with-avahi` Chooses [Avahi](https://www.avahi.org)-based Zeroconf support. Strongly recommended for most AirPlay 2 installations.
 - `--with-tinysvcmdns` Chooses [tinysvcmdns](https://github.com/philippe44/TinySVCmDNS)-based Zeroconf support (deprecated).
@@ -193,5 +193,5 @@ The Zeroconf-related options are as follows:
 | -------------------- | ---- |
 | `--with-os=<OSType>`   | Specifies the Operating System to target: One of `linux` (default), `freebsd`, `openbsd` or `darwin`. |
 | `--with-configfiles` | Installs configuration files (including a sample configuration file) during `make install`. |
-| `--with-pkg-config`  | Specifies the use of `pkg-config` to find libraries. (Obselete for AirPlay 2. Special purpose use only.) |
+| `--with-pkg-config`  | Specifies the use of `pkg-config` to find libraries. (Enabled by default; special-purpose override.) |
 
