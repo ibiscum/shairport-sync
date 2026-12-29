@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## [Unreleased]
+
+### Documentation
+- `docs/Advanced Topics/SnapcastCongestionJitter.md`, `docs/Advanced Topics/README.md`
+  - Added a new advanced-topic guide with tight `journalctl | grep` filters to continuously detect Shairport Sync → Snapserver congestion and jitter signals, including high-confidence pipe-backpressure/error patterns and optional clock-RTT threshold monitoring.
 
 ## [5.8.2-ibiscum.3] 2026-12-28
 

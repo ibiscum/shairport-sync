@@ -5,6 +5,7 @@ Here you will find links to some advanced features and things you can do with Sh
 * [Metadata](Metadata.md).
 * [Events](Events.md).
 * [Statistics](Statistics.md).
+* [Snapcast Congestion / Jitter Monitoring](SnapcastCongestionJitter.md) – focused `journalctl | grep` filters for Shairport Sync `pipe` backpressure and timing stress.
 * [Running as a system service with systemd units](SystemdSystemService.md).
 * [Connection Setup, Teardown and Source Handover](ConnectionSetupTearDownSourceHandover.md) – expected lifecycle, state transitions and handover behavior reference.
 * [Running Multiple AirPlay 2 Instances](RunningMultipleInstances.md) on one host – one independent AirPlay 2 zone per room from a single machine, VM, or set of containers.
